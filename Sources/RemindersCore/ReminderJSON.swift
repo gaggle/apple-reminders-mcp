@@ -11,6 +11,7 @@ public struct ReminderJSON: Codable {
     public let allDay: Bool
     public let recurrence: String?
     public let section: String?
+    public let location: LocationJSON?
 }
 
 // A compact, RRULE-style rendering of a reminder's repeat rules (e.g.
@@ -63,6 +64,7 @@ public func toJSON(_ r: EKReminder, section: String?, flagged: Bool) -> Reminder
         due: due,
         allDay: allDay,
         recurrence: describeRecurrence(r.recurrenceRules),
-        section: section
+        section: section,
+        location: reminderLocation(r)
     )
 }

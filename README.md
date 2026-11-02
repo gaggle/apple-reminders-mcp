@@ -1,6 +1,6 @@
 # apple-reminders-mcp
 
-An MCP server that lets Claude, or any MCP client, read and manage your Apple Reminders on macOS: lists, list sections, manual order, due dates, notes, flags and completion. It comes with `reminders-bridge`, a command-line tool over the same library.
+An MCP server that lets Claude, or any MCP client, read and manage your Apple Reminders on macOS: lists, list sections, manual order, due dates, notes, flags, location triggers and completion. It comes with `reminders-bridge`, a command-line tool over the same library.
 
 Both are built on `RemindersCore`: EventKit for reminders and lists, and ReminderKit, the private framework the Reminders app itself uses, for list sections, manual order and flags, which EventKit doesn't expose.
 
@@ -13,9 +13,13 @@ scripts/install.sh
 claude mcp add --scope user reminders -- "$HOME/Library/Application Support/apple-reminders-mcp/Reminders MCP"
 ```
 
-Tools: `list_lists`, `list_reminders`, `create_reminder`, `update_reminder`, `move_reminder`, `delete_reminder`. Only `delete_reminder` is marked destructive; Reminders has no trash, so it's the one worth leaving on "ask".
+Tools: `list_lists`, `list_reminders`, `find_reminders`, `create_reminder`, `update_reminder`, `move_reminder`, `delete_reminder`. Only `delete_reminder` is marked destructive; Reminders has no trash, so it's the one worth leaving on "ask".
 
 Every reminder is addressed within its list, so a reminder id from one list can't touch another. Due dates are local wall-clock time: `YYYY-MM-DD` for an all-day due date, `YYYY-MM-DDTHH:MM` for a specific time.
+
+`find_reminders` searches every list for flagged reminders, reminders with a location trigger, or both, and says which list each is in.
+
+A location trigger ("when I arrive home") has a place title, latitude, longitude, an optional radius in meters, and fires on `arriving` or `leaving`. `create_reminder` and `update_reminder` set one from coordinates; `null` removes it. Location triggers are plain EventKit; "getting in or out of the car" and "when messaging" triggers aren't visible to it, and aren't shown.
 
 Reminders are listed in the list's manual order, the one the Reminders app shows when a list is sorted manually; `list_lists` says how each list is sorted. `move_reminder` puts a reminder directly before or after another in the same list, and, as in the Reminders app, into that one's section. Subtasks can't be moved.
 

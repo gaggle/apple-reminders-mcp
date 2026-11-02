@@ -15,7 +15,8 @@ let server = Server(
     instructions: """
         Reads and manages the user's Apple Reminders. Every reminder lives in a list, \
         and every call that touches a reminder names its list; call list_lists to see \
-        what exists. Lists can be divided into sections. Due dates are local wall-clock \
+        what exists, or find_reminders to find flagged or location-triggered \
+        reminders across every list. Lists can be divided into sections. Due dates are local wall-clock \
         time: "YYYY-MM-DD" for an all-day due date, "YYYY-MM-DDTHH:MM" for a specific time.
         """,
     capabilities: .init(tools: .init(listChanged: false))
@@ -42,6 +43,7 @@ await server.withMethodHandler(CallTool.self) { params in
         switch params.name {
         case "list_lists": output = try listLists()
         case "list_reminders": output = try listReminders(args)
+        case "find_reminders": output = try findReminders(args)
         case "create_reminder": output = try createReminder(args)
         case "update_reminder": output = try updateReminder(args)
         case "move_reminder": output = try moveReminder(args)

@@ -14,6 +14,7 @@ struct Args {
 
     func string(_ key: String) -> String? { raw[key]?.stringValue }
     func bool(_ key: String) -> Bool? { raw[key]?.boolValue }
+    func value(_ key: String) -> Value? { raw[key] }
     func require(_ key: String) throws -> String {
         guard let value = string(key) else { throw ToolError("missing argument: \(key)") }
         return value
@@ -35,6 +36,20 @@ private func schema(_ properties: [String: Value], required: [String]) -> Value 
 
 private let listProp = prop("string", "The list's name, exactly as list_lists shows it.")
 private let idProp = prop("string", "The reminder's id, from list_reminders or create_reminder.")
+private let locationProp: Value = .object([
+    "type": .array(["object", "null"]),
+    "description": "A place that triggers the reminder on arriving or leaving; null removes it.",
+    "properties": .object([
+        "title": prop("string", "The place's name, as Reminders shows it, e.g. \"Home\"."),
+        "latitude": prop("number", "Latitude in degrees."),
+        "longitude": prop("number", "Longitude in degrees."),
+        "radius": prop("number", "Radius in meters. Defaults to Reminders' own."),
+        "trigger": .object(["type": "string", "enum": .array(locationTriggers.map { .string($0) }),
+                            "description": "When it fires. Defaults to arriving."]),
+    ]),
+    "required": .array(["title", "latitude", "longitude"]),
+    "additionalProperties": false,
+])
 private let dueDescription = #""YYYY-MM-DD" for an all-day due date, "YYYY-MM-DDTHH:MM" for a specific local time."#
 
 // Annotations tell the client which tools only read and which destroy, so
@@ -56,6 +71,16 @@ let tools: [Tool] = [
         annotations: .init(title: "List reminders", readOnlyHint: true)
     ),
     Tool(
+        name: "find_reminders",
+        description: "Finds reminders across every list: flagged ones, ones with a location trigger, or with both filters given, ones that are both. Each comes with its list, for the tools that take one. Open ones only, unless include_completed is true.",
+        inputSchema: schema([
+            "flagged": prop("boolean", "Only flagged reminders."),
+            "has_location": prop("boolean", "Only reminders that trigger on arriving at or leaving a place."),
+            "include_completed": prop("boolean", "Also return completed reminders. Defaults to false."),
+        ], required: []),
+        annotations: .init(title: "Find reminders", readOnlyHint: true)
+    ),
+    Tool(
         name: "create_reminder",
         description: "Creates a reminder in an existing list and returns it, with its id.",
         inputSchema: schema([
@@ -65,6 +90,7 @@ let tools: [Tool] = [
             "due": prop("string", dueDescription),
             "section": prop("string", "Section to put it in; created at the end of the list if it doesn't exist."),
             "flagged": prop("boolean", "Flag it. Defaults to false."),
+            "location": locationProp,
         ], required: ["list", "name"]),
         annotations: .init(title: "Create reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: false)
     ),
@@ -80,6 +106,7 @@ let tools: [Tool] = [
             "completed": prop("boolean", "Mark completed (true) or open again (false)."),
             "section": prop("string", "Move to this section, created if missing; an empty string takes it out of any section."),
             "flagged": prop("boolean", "Flag (true) or unflag (false)."),
+            "location": locationProp,
         ], required: ["list", "id"]),
         annotations: .init(title: "Update reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
     ),
@@ -119,8 +146,10 @@ private struct ReminderOut: Encodable {
     let allDay: Bool
     let recurrence: String?
     let section: String?
+    let location: LocationJSON?
+    let list: String?
 
-    init(_ r: ReminderJSON) {
+    init(_ r: ReminderJSON, list: String? = nil) {
         id = r.id
         name = r.name
         notes = r.body
@@ -131,6 +160,8 @@ private struct ReminderOut: Encodable {
         allDay = r.allDay
         recurrence = r.recurrence
         section = r.section
+        location = r.location
+        self.list = list
     }
 }
 
@@ -166,6 +197,24 @@ private func parseDue(_ s: String) throws -> DateComponents {
     return comps
 }
 
+private func parseLocation(_ value: Value) throws -> LocationJSON? {
+    if value.isNull { return nil }
+    guard let fields = value.objectValue else { throw ToolError("location must be an object, or null to remove it.") }
+    func number(_ key: String) -> Double? { fields[key]?.doubleValue ?? fields[key]?.intValue.map(Double.init) }
+    guard let title = fields["title"]?.stringValue, !title.isEmpty else { throw ToolError("location needs a title.") }
+    // Without coordinates Reminders keeps the place but never fires.
+    guard let latitude = number("latitude"), let longitude = number("longitude"),
+          (-90...90).contains(latitude), (-180...180).contains(longitude)
+    else { throw ToolError("location needs a latitude (-90 to 90) and longitude (-180 to 180).") }
+    let radius = number("radius")
+    if let radius, radius <= 0 { throw ToolError("location radius must be positive.") }
+    let trigger = fields["trigger"]?.stringValue ?? "arriving"
+    guard locationTriggers.contains(trigger) else {
+        throw ToolError("location trigger must be one of: \(locationTriggers.joined(separator: ", ")).")
+    }
+    return LocationJSON(title: title, latitude: latitude, longitude: longitude, radius: radius, trigger: trigger)
+}
+
 private func out(_ item: EKReminder) -> ReminderOut {
     let sections = ListSections(calendar: item.calendar)
     let section = sections.all().isEmpty ? nil : sections.sectionName(ofReminder: item.calendarItemIdentifier)
@@ -197,6 +246,32 @@ func listReminders(_ args: Args) throws -> String {
     })
 }
 
+func findReminders(_ args: Args) throws -> String {
+    let (onlyFlagged, onlyLocated) = (args.bool("flagged") == true, args.bool("has_location") == true)
+    guard onlyFlagged || onlyLocated else { throw ToolError("Give flagged or has_location, or both.") }
+    let includeCompleted = args.bool("include_completed") ?? false
+    let found = reminderLists().map { cal in
+        (cal, fetchReminders(in: cal).filter {
+            (includeCompleted || !$0.isCompleted) && (!onlyLocated || reminderLocation($0) != nil)
+        })
+    }
+    // One flag fetch for every list.
+    let flagged = ReminderFlags().flagged(among: found.flatMap { $0.1.map(\.calendarItemIdentifier) })
+    var result: [ReminderOut] = []
+    for (cal, reminders) in found {
+        let matching = reminders.filter { !onlyFlagged || flagged.contains($0.calendarItemIdentifier) }
+        guard !matching.isEmpty else { continue }
+        let sections = ListSections(calendar: cal)
+        let hasSections = !sections.all().isEmpty
+        for item in ReminderOrdering(calendar: cal).sorted(matching) {
+            let id = item.calendarItemIdentifier
+            result.append(ReminderOut(toJSON(item, section: hasSections ? sections.sectionName(ofReminder: id) : nil,
+                                             flagged: flagged.contains(id)), list: cal.title))
+        }
+    }
+    return try json(result)
+}
+
 func createReminder(_ args: Args) throws -> String {
     let cal = try list(args)
     let item = EKReminder(eventStore: store)
@@ -204,6 +279,7 @@ func createReminder(_ args: Args) throws -> String {
     item.title = try args.require("name")
     item.notes = args.string("notes")
     if let due = args.string("due") { item.dueDateComponents = try parseDue(due) }
+    if let location = args.value("location") { setLocation(item, try parseLocation(location)) }
     try save(item)
     if let section = args.string("section"), !section.isEmpty {
         ListSections(calendar: cal).move(reminder: item.calendarItemIdentifier, to: section)
@@ -218,6 +294,7 @@ func updateReminder(_ args: Args) throws -> String {
     if let notes = args.string("notes") { item.notes = notes }
     if let due = args.string("due") { item.dueDateComponents = due.isEmpty ? nil : try parseDue(due) }
     if let completed = args.bool("completed") { item.isCompleted = completed }
+    if let location = args.value("location") { setLocation(item, try parseLocation(location)) }
     try save(item)
     if let section = args.string("section") {
         ListSections(calendar: item.calendar).move(reminder: item.calendarItemIdentifier, to: section.isEmpty ? nil : section)
