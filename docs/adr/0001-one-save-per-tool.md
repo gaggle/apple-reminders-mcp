@@ -11,5 +11,5 @@ A call that writes to both stores can fail halfway: saved in EventKit, not in Re
 ## Consequences
 
 - Section and flag have their own tools rather than being fields on create and update.
-- Moving to another list is an EventKit edit on update; placing it in that list's order is a separate move.
+- Moving to another list is a ReminderKit save on move_reminder, not an EventKit edit: into or out of a shared list, iCloud only allows copying the reminder and deleting the original, which only ReminderKit can do in one save. Placing it in that list's order is a separate move.
 - Reordering doesn't change section, though the Reminders app's drag does; an agent that wants both makes both calls.

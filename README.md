@@ -2,7 +2,7 @@
 
 An MCP server that lets Claude, or any MCP client, read and manage your Apple Reminders on macOS: lists, list sections, manual order, due dates, notes, flags, location triggers and completion. It comes with `reminders-bridge`, a command-line tool over the same library.
 
-Both are built on `RemindersCore`: EventKit for reminders and lists, and ReminderKit, the private framework the Reminders app itself uses, for list sections, manual order and flags, which EventKit doesn't expose.
+Both are built on `RemindersCore`: EventKit for reminders and lists, and ReminderKit, the private framework the Reminders app itself uses, for list sections, manual order and flags, which EventKit doesn't expose, and for moving reminders between lists.
 
 Requires macOS 14 or later and Swift 6.
 
@@ -23,7 +23,7 @@ A location trigger ("when I arrive home") has a place title, latitude, longitude
 
 Reminders are listed in the list's manual order, the one the Reminders app shows when a list is sorted manually; `list_lists` says how each list is sorted. `move_reminder` puts a reminder directly before or after another in the same list. It only changes the order, and in a list with sections the Reminders app shows the order within each section, so `set_section` is what moves a reminder into another one. Subtasks can't be moved.
 
-`update_reminder` with `to_list` moves a reminder to another existing list. Its id, flag, due date and location trigger come along; its section doesn't. Reminders with subtasks, and subtasks, can't be moved: EventKit would take a subtask out of its parent.
+`move_reminder` with `to_list` moves a reminder to another existing list instead, through ReminderKit. Its flag, notes, due date, priority, alerts, location trigger, repeat, tags and links come along; its section doesn't. iCloud doesn't allow a move into or out of a shared list, so there, like the Reminders app, it copies the reminder and deletes the original in one save, and the reminder gets a new id, which `move_reminder` returns. Reminders with subtasks, and subtasks, can't be moved to another list, and nor can reminders with images or files attached be moved into or out of a shared one: ReminderKit won't let the copy read them.
 
 ### Reminders access
 
@@ -39,11 +39,11 @@ reminders-bridge get-lists
 reminders-bridge get-reminders --list Chores
 ```
 
-Commands: `get-lists`, `get-reminders`, `create-reminder`, `set-body`, `set-name`, `complete`, `uncomplete`, `set-due`, `set-section`, `set-flagged`, `set-list` (`--to` another existing list), `move` (`--before` or `--after` another id), `alert`, `delete`. JSON out; every id-based command is scoped to `--list`.
+Commands: `get-lists`, `get-reminders`, `create-reminder`, `set-body`, `set-name`, `complete`, `uncomplete`, `set-due`, `set-section`, `set-flagged`, `move` (`--before` or `--after` another id, or `--to-list` another existing list, printing the reminder's id there), `alert`, `delete`. JSON out; every id-based command is scoped to `--list`.
 
-## Sections, order and flags use a private framework
+## Sections, order, flags and list moves use a private framework
 
-Sections, manual order and flags go through ReminderKit, which Apple doesn't document and can change with any macOS update. Every class and selector is checked before use, so if it changes, anything touching them exits instead of half-working. Everything else uses EventKit.
+Sections, manual order, flags and moves between lists go through ReminderKit, which Apple doesn't document and can change with any macOS update. Every class and selector is checked before use, so if it changes, anything touching them exits instead of half-working. Everything else uses EventKit.
 
 Every tool call and bridge command saves once, to one of the two: a reminder's section and flag are set on their own, never alongside an EventKit change, so a failure can't leave half a change behind. See [the decision](docs/adr/0001-one-save-per-tool.md).
 
@@ -53,7 +53,7 @@ Every tool call and bridge command saves once, to one of the two: a reminder's s
 scripts/test.sh
 ```
 
-End-to-end, against real Reminders: a test process can't get Reminders access itself, so the tests drive the server, installed as "Reminders MCP Tests" (the first run asks for access). They work in an existing list, "Sync Test" unless `REMINDERS_MCP_TEST_LIST` names another, touching only reminders they create and delete, one suite at a time; the ordering and section tests also need it to have at least two sections. Moving between lists needs a second existing list, "Sync Test 2" unless `REMINDERS_MCP_TEST_OTHER_LIST` names another. Runs with Xcode's toolchain, for Swift Testing.
+End-to-end, against real Reminders: a test process can't get Reminders access itself, so the tests drive the server, installed as "Reminders MCP Tests" (the first run asks for access). They work in an existing list, "Sync Test" unless `REMINDERS_MCP_TEST_LIST` names another, touching only reminders they create and delete, one suite at a time; the ordering and section tests also need it to have at least two sections. Moving between lists needs two more: an unshared one, "Sync Test 3" unless `REMINDERS_MCP_TEST_OTHER_LIST` names another, and one shared with someone, "Sync Test 2" unless `REMINDERS_MCP_TEST_SHARED_LIST` names another. Runs with Xcode's toolchain, for Swift Testing.
 
 ## License
 

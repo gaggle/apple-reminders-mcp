@@ -94,7 +94,7 @@ let tools: [Tool] = [
     ),
     Tool(
         name: "update_reminder",
-        description: "Changes a reminder. Only the fields given are changed. Its section and flag are changed with set_section and set_flagged.",
+        description: "Changes a reminder. Only the fields given are changed. Its section, flag and list are changed with set_section, set_flagged and move_reminder.",
         inputSchema: schema([
             "list": listProp,
             "id": idProp,
@@ -103,18 +103,18 @@ let tools: [Tool] = [
             "due": prop("string", dueDescription + " An empty string clears the due date."),
             "completed": prop("boolean", "Mark completed (true) or open again (false)."),
             "location": locationProp,
-            "to_list": prop("string", "Move it to this other existing list, keeping its id, flag, due date and location trigger but not its section. Reminders with subtasks, and subtasks, can't be moved."),
         ], required: ["list", "id"]),
         annotations: .init(title: "Update reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
     ),
     Tool(
         name: "move_reminder",
-        description: "Moves a reminder directly before or after another reminder in the same list, and returns it. Give exactly one of before and after. Only the order changes: in a list with sections, the Reminders app shows the order within each section, so to move a reminder into another section, call set_section.",
+        description: "Moves a reminder, and returns it. Give exactly one of before, after and to_list. Before or after moves it next to another reminder in the same list. Only the order changes: in a list with sections, the Reminders app shows the order within each section, so to move a reminder into another section, call set_section. to_list moves it to another list, keeping its flag, notes, due date, priority, alerts, location trigger, repeat and tags, but not its section. When either list is shared, it's copied there and the original deleted, so its id changes; the reminder returned has the new one.",
         inputSchema: schema([
             "list": listProp,
             "id": idProp,
             "before": prop("string", "Id of the reminder to move it directly before."),
             "after": prop("string", "Id of the reminder to move it directly after."),
+            "to_list": prop("string", "Another existing list to move it to. Reminders with subtasks, and subtasks, can't be moved to another list, nor can reminders with images or files attached be moved into or out of a shared one."),
         ], required: ["list", "id"]),
         annotations: .init(title: "Move reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
     ),
@@ -308,19 +308,6 @@ func createReminder(_ args: Args) throws -> String {
 
 func updateReminder(_ args: Args) throws -> String {
     let item = try reminder(args)
-    if let toList = args.string("to_list") {
-        let target = try list(named: toList)
-        if target.calendarIdentifier != item.calendar.calendarIdentifier {
-            // A moved subtask silently leaves its parent, and a parent's
-            // save fails with ReminderKit's own error; refuse both plainly.
-            let ordering = ReminderOrdering(calendar: item.calendar)
-            let id = item.calendarItemIdentifier
-            guard !ordering.isSubtask(id), !ordering.hasSubtasks(id) else {
-                throw ToolError("Reminders with subtasks, and subtasks, can't be moved to another list.")
-            }
-            item.calendar = target
-        }
-    }
     if let name = args.string("name") { item.title = name }
     if let notes = args.string("notes") { item.notes = notes }
     if let due = args.string("due") { item.dueDateComponents = due.isEmpty ? nil : try parseDue(due) }
@@ -332,10 +319,22 @@ func updateReminder(_ args: Args) throws -> String {
 
 func moveReminder(_ args: Args) throws -> String {
     let item = try reminder(args)
-    let (before, after) = (args.string("before"), args.string("after"))
-    guard (before == nil) != (after == nil), let siblingID = before ?? after else {
-        throw ToolError("Give exactly one of before and after.")
+    let (before, after, toList) = (args.string("before"), args.string("after"), args.string("to_list"))
+    guard [before, after, toList].compactMap({ $0 }).count == 1 else {
+        throw ToolError("Give exactly one of before, after and to_list. To place a reminder in another list, move it there, then within it.")
     }
+    if let toList {
+        let target = try list(named: toList)
+        guard target.calendarIdentifier != item.calendar.calendarIdentifier else { return try json(out(item)) }
+        let id = try moveToList(item.calendarItemIdentifier, from: item.calendar, to: target)
+        // EventKit's cached copy is still in the old list.
+        store.reset()
+        guard let moved = findReminder(id: id, inList: target.title) else {
+            throw ToolError("Moved, but reminder \(id) doesn't show in \"\(target.title)\" yet.")
+        }
+        return try json(out(moved))
+    }
+    let siblingID = (before ?? after)!
     guard let sibling = findReminder(id: siblingID, inList: item.calendar.title) else {
         throw ToolError("No reminder with id \(siblingID) in \"\(item.calendar.title)\".")
     }

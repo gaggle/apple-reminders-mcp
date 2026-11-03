@@ -11,6 +11,11 @@ func printJSON<T: Encodable>(_ value: T) {
     print(String(data: data, encoding: .utf8)!)
 }
 
+struct Moved: Encodable {
+    var ok = true
+    let id: String
+}
+
 // Options are parsed by walking argv in strict `--key value` pairs rather
 // than by scanning the whole array for a matching `--key`. A scan treats
 // every element as a potential option name, including the ones that are
@@ -223,31 +228,26 @@ case "set-flagged":
     ReminderFlags().setFlagged(item.calendarItemIdentifier, value)
     printJSON(["ok": true])
 
-case "set-list":
-    // --to <list>: an existing list. Not subtasks, or reminders with them.
+case "move" where opts.opt("to-list") != nil:
+    // --to-list <list>: an existing list. The id changes when either list
+    // is shared, so the reminder's id there is printed.
     guard let listName = opts.opt("list"), let id = opts.opt("id"),
           let item = findReminder(id: id, inList: listName),
-          let target = opts.opt("to").flatMap({ findCalendar(named: $0, createIfMissing: false) })
+          opts.opt("before") == nil, opts.opt("after") == nil,
+          let target = opts.opt("to-list").flatMap({ findCalendar(named: $0, createIfMissing: false) })
     else {
         printJSON(["ok": false])
         break
     }
     if target.calendarIdentifier == item.calendar.calendarIdentifier {
-        printJSON(["ok": true])
+        printJSON(Moved(id: item.calendarItemIdentifier))
         break
     }
-    let ordering = ReminderOrdering(calendar: item.calendar)
-    guard !ordering.isSubtask(item.calendarItemIdentifier), !ordering.hasSubtasks(item.calendarItemIdentifier) else {
-        eprint("subtasks, and reminders with subtasks, can't move to another list")
-        printJSON(["ok": false])
-        break
-    }
-    item.calendar = target
     do {
-        try store.save(item, commit: true)
-        printJSON(["ok": true])
+        let newID = try moveToList(item.calendarItemIdentifier, from: item.calendar, to: target)
+        printJSON(Moved(id: newID))
     } catch {
-        eprint("save failed: \(error)")
+        eprint("\(error)")
         printJSON(["ok": false])
     }
 

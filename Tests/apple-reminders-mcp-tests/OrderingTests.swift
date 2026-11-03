@@ -81,9 +81,9 @@ extension EndToEnd {
             try server.withReminders(2) { created in
                 let ids = created.map { $0["id"] as! String }
                 let neither = try server.failure("move_reminder", ["list": testList, "id": ids[0]])
-                #expect(neither.contains("exactly one of before and after"))
+                #expect(neither.contains("exactly one of before, after and to_list"))
                 let both = try server.failure("move_reminder", ["list": testList, "id": ids[0], "before": ids[1], "after": ids[1]])
-                #expect(both.contains("exactly one of before and after"))
+                #expect(both.contains("exactly one of before, after and to_list"))
             }
         }
 

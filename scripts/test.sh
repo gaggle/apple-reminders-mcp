@@ -8,7 +8,9 @@
 #
 # Every test works inside one existing list, "Sync Test" unless
 # REMINDERS_MCP_TEST_LIST names another; tests only touch reminders they
-# create there, and delete them afterwards.
+# create there, and delete them afterwards. Moves between lists also use an
+# unshared "Sync Test 3" and a shared "Sync Test 2"
+# (REMINDERS_MCP_TEST_OTHER_LIST, REMINDERS_MCP_TEST_SHARED_LIST).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
