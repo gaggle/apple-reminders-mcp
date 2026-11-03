@@ -23,6 +23,8 @@ A location trigger ("when I arrive home") has a place title, latitude, longitude
 
 Reminders are listed in the list's manual order, the one the Reminders app shows when a list is sorted manually; `list_lists` says how each list is sorted. `move_reminder` puts a reminder directly before or after another in the same list. It only changes the order, and in a list with sections the Reminders app shows the order within each section, so `set_section` is what moves a reminder into another one. Subtasks can't be moved.
 
+`update_reminder` with `to_list` moves a reminder to another existing list. Its id, flag, due date and location trigger come along; its section doesn't. Reminders with subtasks, and subtasks, can't be moved: EventKit would take a subtask out of its parent.
+
 ### Reminders access
 
 macOS grants Reminders access to a process's *responsible* app — for an MCP server, the client that launched it, which doesn't declare Reminders usage, so the request is denied without a prompt. The server relaunches itself with responsibility disclaimed, making itself the one asking. macOS names it by its file name, so it's installed as "Reminders MCP", with the reason coming from the Info.plist embedded in the binary. The first run asks for access.
@@ -37,7 +39,7 @@ reminders-bridge get-lists
 reminders-bridge get-reminders --list Chores
 ```
 
-Commands: `get-lists`, `get-reminders`, `create-reminder`, `set-body`, `set-name`, `complete`, `uncomplete`, `set-due`, `set-section`, `set-flagged`, `move` (`--before` or `--after` another id), `alert`, `delete`. JSON out; every id-based command is scoped to `--list`.
+Commands: `get-lists`, `get-reminders`, `create-reminder`, `set-body`, `set-name`, `complete`, `uncomplete`, `set-due`, `set-section`, `set-flagged`, `set-list` (`--to` another existing list), `move` (`--before` or `--after` another id), `alert`, `delete`. JSON out; every id-based command is scoped to `--list`.
 
 ## Sections, order and flags use a private framework
 
@@ -51,7 +53,7 @@ Every tool call and bridge command saves once, to one of the two: a reminder's s
 scripts/test.sh
 ```
 
-End-to-end, against real Reminders: a test process can't get Reminders access itself, so the tests drive the server, installed as "Reminders MCP Tests" (the first run asks for access). They work in an existing list, "Sync Test" unless `REMINDERS_MCP_TEST_LIST` names another, touching only reminders they create and delete, one suite at a time; the ordering and section tests also need it to have at least two sections. Runs with Xcode's toolchain, for Swift Testing.
+End-to-end, against real Reminders: a test process can't get Reminders access itself, so the tests drive the server, installed as "Reminders MCP Tests" (the first run asks for access). They work in an existing list, "Sync Test" unless `REMINDERS_MCP_TEST_LIST` names another, touching only reminders they create and delete, one suite at a time; the ordering and section tests also need it to have at least two sections. Moving between lists needs a second existing list, "Sync Test 2" unless `REMINDERS_MCP_TEST_OTHER_LIST` names another. Runs with Xcode's toolchain, for Swift Testing.
 
 ## License
 

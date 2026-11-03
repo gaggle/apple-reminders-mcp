@@ -96,9 +96,9 @@ final class Server {
         return lists.first { $0["name"] as? String == testList }?["sections"] as? [String] ?? []
     }
 
-    /// The test list's open reminders, by id.
-    func reminders() throws -> [String: [String: Any]] {
-        let all = try call("list_reminders", ["list": testList]) as! [[String: Any]]
+    /// A list's open reminders, by id.
+    func reminders(in list: String = testList) throws -> [String: [String: Any]] {
+        let all = try call("list_reminders", ["list": list]) as! [[String: Any]]
         return Dictionary(uniqueKeysWithValues: all.map { ($0["id"] as! String, $0) })
     }
 
