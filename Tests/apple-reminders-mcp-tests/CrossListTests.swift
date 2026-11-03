@@ -100,6 +100,35 @@ extension EndToEnd {
             }
         }
 
+        @Test func copiesACompletedTimedReminder() throws {
+            try requireLists()
+            try withReminder(["due": "2030-01-02T09:30"]) { id, ids in
+                _ = try server.call("update_reminder", ["list": testList, "id": id, "completed": true])
+                func completed(in list: String, _ id: String) throws -> [String: Any]? {
+                    let all = try server.call("list_reminders", ["list": list, "include_completed": true]) as! [[String: Any]]
+                    return all.first { $0["id"] as? String == id }
+                }
+
+                let shared = try move(id, to: sharedTestList)
+                let sharedID = try #require(shared["id"] as? String)
+                ids.insert(sharedID)
+                #expect(sharedID != id, "is \"\(sharedTestList)\" shared?")
+                for reminder in [shared, try completed(in: sharedTestList, sharedID)] {
+                    #expect(reminder?["completed"] as? Bool == true)
+                    #expect(reminder?["due"] as? String == "2030-01-02T09:30:00")
+                    #expect(reminder?["allDay"] as? Bool == false)
+                }
+
+                let back = try move(sharedID, from: sharedTestList, to: testList)
+                let backID = try #require(back["id"] as? String)
+                ids.insert(backID)
+                let listed = try completed(in: testList, backID)
+                #expect(listed?["completed"] as? Bool == true)
+                #expect(listed?["due"] as? String == "2030-01-02T09:30:00")
+                #expect(listed?["allDay"] as? Bool == false)
+            }
+        }
+
         @Test func movingToItsOwnListKeepsItThere() throws {
             try withReminder { id, _ in
                 let moved = try move(id, to: testList)
@@ -133,7 +162,7 @@ extension EndToEnd {
         @Test func updateDoesntMoveBetweenLists() throws {
             try withReminder { id, _ in
                 let message = try server.failure("update_reminder", ["list": testList, "id": id, "to_list": otherTestList])
-                #expect(message.contains("update_reminder doesn't take to_list"))
+                #expect(message.contains("update_reminder doesn't take to_list (move_reminder takes it)"))
             }
         }
     }

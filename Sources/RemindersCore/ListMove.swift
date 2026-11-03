@@ -69,7 +69,7 @@ public func moveToList(_ reminderID: String, from source: EKCalendar, to target:
         let copyID: NSObject = rkValue(copy, "objectID")
         guard request.trackedReminderChangeItems().object(forKey: copyID) != nil else { rkFail("the copied reminder isn't part of the save") }
         let copyAPI = rk(copy, as: RKListMoveReminderChange.self, "setAlarms:")
-        copyAPI.setAlarms(alarmsKeepingUIDs(original: storage, copy: rkValue(copy, "storage")))
+        copyAPI.setAlarms(try alarmsKeepingUIDs(original: storage, copy: rkValue(copy, "storage")))
         rk(reminderChange, as: RKListMoveReminderChange.self, "removeFromList").removeFromList()
         id = (rkValue(copyID, "uuid") as UUID).uuidString
     }
@@ -92,12 +92,12 @@ private func canMove(from: NSObject, to: NSObject) -> Bool {
 /// location trigger as one alarm, stored as a location alarm and a
 /// time alarm that share a uid; copying gives each its own, and EventKit
 /// would then show the time alarm as an extra one.
-private func alarmsKeepingUIDs(original: NSObject, copy: NSObject) -> [NSObject] {
+private func alarmsKeepingUIDs(original: NSObject, copy: NSObject) throws -> [NSObject] {
     let originals = optionalValue(original, "alarms", as: [NSObject].self) ?? []
     let copies = optionalValue(copy, "alarms", as: [NSObject].self) ?? []
     guard originals.count == copies.count,
           zip(originals, copies).allSatisfy({ (rkValue($0, "trigger") as NSObject).isEqual(rkValue($1, "trigger") as NSObject) })
-    else { rkFail("the copied alarms don't match the original's") }
+    else { throw ListMoveRefused(description: "Couldn't copy this reminder's alerts to the other list.") }
     return zip(originals, copies).map { original, copy in
         guard copy.responds(to: NSSelectorFromString("setAlarmUID:")) else { rkFail("\(type(of: copy)) has no alarmUID") }
         let alarm = copy.copy() as! NSObject
