@@ -107,6 +107,7 @@ let tools: [Tool] = [
             "section": prop("string", "Move to this section, created if missing; an empty string takes it out of any section."),
             "flagged": prop("boolean", "Flag (true) or unflag (false)."),
             "location": locationProp,
+            "to_list": prop("string", "Move it to this other existing list, keeping its id, flag, due date and alerts but not its section. Reminders with subtasks, and subtasks, can't be moved."),
         ], required: ["list", "id"]),
         annotations: .init(title: "Update reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
     ),
@@ -172,7 +173,10 @@ private func json<T: Encodable>(_ value: T) throws -> String {
 }
 
 private func list(_ args: Args) throws -> EKCalendar {
-    let name = try args.require("list")
+    try list(named: try args.require("list"))
+}
+
+private func list(named name: String) throws -> EKCalendar {
     guard let cal = findCalendar(named: name, createIfMissing: false) else {
         let names = reminderLists().map(\.title).joined(separator: ", ")
         throw ToolError("No list named \"\(name)\". Lists: \(names)")
@@ -290,6 +294,19 @@ func createReminder(_ args: Args) throws -> String {
 
 func updateReminder(_ args: Args) throws -> String {
     let item = try reminder(args)
+    if let toList = args.string("to_list") {
+        let target = try list(named: toList)
+        if target.calendarIdentifier != item.calendar.calendarIdentifier {
+            // A moved subtask silently leaves its parent, and a parent's
+            // save fails with ReminderKit's own error; refuse both plainly.
+            let ordering = ReminderOrdering(calendar: item.calendar)
+            let id = item.calendarItemIdentifier
+            guard !ordering.isSubtask(id), !ordering.hasSubtasks(id) else {
+                throw ToolError("Reminders with subtasks, and subtasks, can't be moved to another list.")
+            }
+            item.calendar = target
+        }
+    }
     if let name = args.string("name") { item.title = name }
     if let notes = args.string("notes") { item.notes = notes }
     if let due = args.string("due") { item.dueDateComponents = due.isEmpty ? nil : try parseDue(due) }

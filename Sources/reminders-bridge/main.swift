@@ -222,6 +222,29 @@ case "set-flagged":
     ReminderFlags().setFlagged(item.calendarItemIdentifier, value)
     printJSON(["ok": true])
 
+case "set-list":
+    // --to <list>: an existing list. Not subtasks, or reminders with them.
+    guard let listName = opts.opt("list"), let id = opts.opt("id"),
+          let item = findReminder(id: id, inList: listName),
+          let target = opts.opt("to").flatMap({ findCalendar(named: $0, createIfMissing: false) })
+    else {
+        printJSON(["ok": false])
+        break
+    }
+    let ordering = ReminderOrdering(calendar: item.calendar)
+    guard !ordering.isSubtask(item.calendarItemIdentifier), !ordering.hasSubtasks(item.calendarItemIdentifier) else {
+        printJSON(["ok": false])
+        break
+    }
+    item.calendar = target
+    do {
+        try store.save(item, commit: true)
+        printJSON(["ok": true])
+    } catch {
+        eprint("save failed: \(error)")
+        printJSON(["ok": false])
+    }
+
 case "move":
     // --before Y or --after Y: directly before or after another reminder
     // in the list, joining its section as in the Reminders app.

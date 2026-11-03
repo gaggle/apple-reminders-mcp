@@ -13,6 +13,13 @@ import Foundation
 @objc protocol RKOrderedList {
     @objc(reminderIDsOrdering) func reminderIDsOrdering() -> NSObject?
 }
+@objc protocol RKSubtaskContextOwner {
+    @objc(subtaskContext) func subtaskContext() -> NSObject?
+}
+@objc protocol RKSubtaskContext {
+    // An explicit error pointer: NO without an error just means "none".
+    @objc(hasSubtasksWithError:) func hasSubtasks(error: NSErrorPointer) -> Bool
+}
 @objc protocol RKOrderingSaveRequest {
     @objc(updateList:) func update(list: NSObject) -> NSObject
     @objc(updateReminder:) func update(reminder: NSObject) -> NSObject
@@ -80,6 +87,16 @@ public final class ReminderOrdering {
         let storage: NSObject = rkValue(reminder(reminderID), "storage")
         guard storage.responds(to: NSSelectorFromString("parentReminderID")) else { rkFail("\(type(of: storage)) has no parentReminderID") }
         return storage.value(forKey: "parentReminderID") != nil
+    }
+
+    /// Whether the reminder has subtasks of its own.
+    public func hasSubtasks(_ reminderID: String) -> Bool {
+        // Subtasks, which can't have their own, have no subtask context.
+        guard let context = rk(reminder(reminderID), as: RKSubtaskContextOwner.self, "subtaskContext").subtaskContext() else { return false }
+        var error: NSError?
+        let has = rk(context, as: RKSubtaskContext.self, "hasSubtasksWithError:").hasSubtasks(error: &error)
+        if let error { rkFail("looking up a reminder's subtasks failed: \(error)") }
+        return has
     }
 
     /// Moves a reminder directly before or after another in the same list.
