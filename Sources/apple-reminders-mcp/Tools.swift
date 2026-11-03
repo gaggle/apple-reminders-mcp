@@ -82,21 +82,19 @@ let tools: [Tool] = [
     ),
     Tool(
         name: "create_reminder",
-        description: "Creates a reminder in an existing list and returns it, with its id.",
+        description: "Creates a reminder in an existing list and returns it, with its id. It starts unflagged and in no section; set_section and set_flagged change those.",
         inputSchema: schema([
             "list": listProp,
             "name": prop("string", "The reminder's title."),
             "notes": prop("string", "Notes shown under the title."),
             "due": prop("string", dueDescription),
-            "section": prop("string", "Section to put it in; created at the end of the list if it doesn't exist."),
-            "flagged": prop("boolean", "Flag it. Defaults to false."),
             "location": locationProp,
         ], required: ["list", "name"]),
         annotations: .init(title: "Create reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: false)
     ),
     Tool(
         name: "update_reminder",
-        description: "Changes a reminder. Only the fields given are changed.",
+        description: "Changes a reminder. Only the fields given are changed. Its section and flag are changed with set_section and set_flagged.",
         inputSchema: schema([
             "list": listProp,
             "id": idProp,
@@ -104,15 +102,13 @@ let tools: [Tool] = [
             "notes": prop("string", "New notes; an empty string clears them."),
             "due": prop("string", dueDescription + " An empty string clears the due date."),
             "completed": prop("boolean", "Mark completed (true) or open again (false)."),
-            "section": prop("string", "Move to this section, created if missing; an empty string takes it out of any section."),
-            "flagged": prop("boolean", "Flag (true) or unflag (false)."),
             "location": locationProp,
         ], required: ["list", "id"]),
         annotations: .init(title: "Update reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
     ),
     Tool(
         name: "move_reminder",
-        description: "Moves a reminder directly before or after another reminder in the same list, and returns it. Give exactly one of before and after.",
+        description: "Moves a reminder directly before or after another reminder in the same list, and returns it. Give exactly one of before and after. Only the order changes: in a list with sections, the Reminders app shows the order within each section, so to move a reminder into another section, call set_section.",
         inputSchema: schema([
             "list": listProp,
             "id": idProp,
@@ -120,6 +116,26 @@ let tools: [Tool] = [
             "after": prop("string", "Id of the reminder to move it directly after."),
         ], required: ["list", "id"]),
         annotations: .init(title: "Move reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
+    ),
+    Tool(
+        name: "set_section",
+        description: "Puts a reminder in a section of its list, and returns it.",
+        inputSchema: schema([
+            "list": listProp,
+            "id": idProp,
+            "section": prop("string", "The section's name; created at the end of the list if it doesn't exist. An empty string takes the reminder out of any section."),
+        ], required: ["list", "id", "section"]),
+        annotations: .init(title: "Set reminder section", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
+    ),
+    Tool(
+        name: "set_flagged",
+        description: "Flags or unflags a reminder, and returns it.",
+        inputSchema: schema([
+            "list": listProp,
+            "id": idProp,
+            "flagged": prop("boolean", "Flag (true) or unflag (false)."),
+        ], required: ["list", "id", "flagged"]),
+        annotations: .init(title: "Flag reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
     ),
     Tool(
         name: "delete_reminder",
@@ -222,6 +238,8 @@ private func out(_ item: EKReminder) -> ReminderOut {
     return ReminderOut(toJSON(item, section: section, flagged: flagged))
 }
 
+// Each tool that writes saves once, to EventKit or to ReminderKit, never
+// both: a failure between two saves would leave half a change behind.
 private func save(_ item: EKReminder) throws {
     do { try store.save(item, commit: true) } catch { throw ToolError("Saving failed: \(error)") }
 }
@@ -281,10 +299,6 @@ func createReminder(_ args: Args) throws -> String {
     if let due = args.string("due") { item.dueDateComponents = try parseDue(due) }
     if let location = args.value("location") { setLocation(item, try parseLocation(location)) }
     try save(item)
-    if let section = args.string("section"), !section.isEmpty {
-        ListSections(calendar: cal).move(reminder: item.calendarItemIdentifier, to: section)
-    }
-    if args.bool("flagged") == true { ReminderFlags().setFlagged(item.calendarItemIdentifier, true) }
     return try json(out(item))
 }
 
@@ -296,10 +310,6 @@ func updateReminder(_ args: Args) throws -> String {
     if let completed = args.bool("completed") { item.isCompleted = completed }
     if let location = args.value("location") { setLocation(item, try parseLocation(location)) }
     try save(item)
-    if let section = args.string("section") {
-        ListSections(calendar: item.calendar).move(reminder: item.calendarItemIdentifier, to: section.isEmpty ? nil : section)
-    }
-    if let flagged = args.bool("flagged") { ReminderFlags().setFlagged(item.calendarItemIdentifier, flagged) }
     return try json(out(item))
 }
 
@@ -320,6 +330,20 @@ func moveReminder(_ args: Args) throws -> String {
         throw ToolError("Subtasks can't be moved, or moved next to.")
     }
     ordering.move(id, after: after != nil, sibling: siblingItemID)
+    return try json(out(item))
+}
+
+func setSection(_ args: Args) throws -> String {
+    let item = try reminder(args)
+    let section = try args.require("section")
+    ListSections(calendar: item.calendar).move(reminder: item.calendarItemIdentifier, to: section.isEmpty ? nil : section)
+    return try json(out(item))
+}
+
+func setFlagged(_ args: Args) throws -> String {
+    let item = try reminder(args)
+    guard let flagged = args.bool("flagged") else { throw ToolError("missing argument: flagged") }
+    ReminderFlags().setFlagged(item.calendarItemIdentifier, flagged)
     return try json(out(item))
 }
 

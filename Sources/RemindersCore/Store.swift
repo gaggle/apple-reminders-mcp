@@ -26,7 +26,9 @@ public func reminderLists() -> [EKCalendar] {
     store.calendars(for: .reminder)
 }
 
-public func findCalendar(named name: String, createIfMissing: Bool) -> EKCalendar? {
+/// A list created here is saved straight away unless `commit` is false, for
+/// a caller that commits it together with its own change.
+public func findCalendar(named name: String, createIfMissing: Bool, commit: Bool = true) -> EKCalendar? {
     if let existing = store.calendars(for: .reminder).first(where: { $0.title == name }) {
         return existing
     }
@@ -39,7 +41,7 @@ public func findCalendar(named name: String, createIfMissing: Bool) -> EKCalenda
     cal.title = name
     cal.source = source
     do {
-        try store.saveCalendar(cal, commit: true)
+        try store.saveCalendar(cal, commit: commit)
         return cal
     } catch {
         eprint("saveCalendar failed: \(error)")

@@ -156,39 +156,37 @@ public final class ListSections {
     }
 
     /// Moves a reminder into the named section — created at the end if the
-    /// list has none by that name — or, with nil, out of any section.
+    /// list has none by that name — or, with nil, out of any section. One
+    /// save, so a section is never created without the reminder in it.
     public func move(reminder reminderID: String, to name: String?) {
         guard let member = UUID(uuidString: reminderID) else { rkFail("\(reminderID) isn't a uuid") }
-        let membership: NSObject
+        let request = saveRequest()
+        let context = sectionsContext(request)
+        let group: UUID
         if let name {
-            let section = all().first(where: { $0.name == name })?.objectID ?? create(name)
-            membership = rkMembership(member: member, group: rkValue(section, "uuid"), obsolete: false)
+            let sections = all()
+            if let existing = sections.first(where: { $0.name == name }) {
+                group = rkValue(existing.objectID, "uuid")
+            } else {
+                let change = rk(request.addListSection(displayName: name, to: context), as: RKSectionChangeItem.self, "remObjectID")
+                let sectionID = change.remObjectID()
+                let contextAPI = rk(context, as: RKSectionsContext.self, "setUnsavedSectionIDsOrdering:", "setShouldUpdateSectionsOrdering:")
+                contextAPI.setUnsavedSectionIDsOrdering(sections.map(\.objectID) + [sectionID])
+                contextAPI.setShouldUpdateSectionsOrdering(true)
+                group = rkValue(sectionID, "uuid")
+            }
         } else {
             guard sectionName(ofReminder: reminderID) != nil else { return }
             // ReminderKit has no "remove from section". A newer membership in
             // the list itself (rather than in one of its sections) does it;
             // marking the old membership obsolete, the apparent alternative,
             // has no effect.
-            membership = rkMembership(member: member, group: rkValue(listID, "uuid"), obsolete: false)
+            group = rkValue(listID, "uuid")
         }
+        let membership = rkMembership(member: member, group: group, obsolete: false)
         let memberships = rkInit("REMMemberships", "initWithMemberships:", [membership] as NSArray)
-        let request = saveRequest()
-        rk(sectionsContext(request), as: RKSectionsContext.self, "setUnsavedMembershipsOfRemindersInSections:")
-            .setUnsavedMemberships(memberships)
+        rk(context, as: RKSectionsContext.self, "setUnsavedMembershipsOfRemindersInSections:").setUnsavedMemberships(memberships)
         save(request, "moving a reminder between sections")
-    }
-
-    private func create(_ name: String) -> NSObject {
-        let ordering = all().map(\.objectID)
-        let request = saveRequest()
-        let context = sectionsContext(request)
-        let change = rk(request.addListSection(displayName: name, to: context), as: RKSectionChangeItem.self, "remObjectID")
-        let sectionID = change.remObjectID()
-        let contextAPI = rk(context, as: RKSectionsContext.self, "setUnsavedSectionIDsOrdering:", "setShouldUpdateSectionsOrdering:")
-        contextAPI.setUnsavedSectionIDsOrdering(ordering + [sectionID])
-        contextAPI.setShouldUpdateSectionsOrdering(true)
-        save(request, "creating section \(name)")
-        return sectionID
     }
 
     private func saveRequest() -> RKSaveRequest {

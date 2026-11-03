@@ -104,29 +104,28 @@ extension EndToEnd {
             }
         }
 
-        // As in the Reminders app: a reminder moved next to one in another
-        // section joins that section.
-        @Test func joinsTheSiblingsSection() throws {
+        // Moving only changes the order; set_section changes the section.
+        @Test func keepsItsSectionNextToOneInAnother() throws {
             let sections = try server.sections()
             try #require(sections.count >= 2, "the test list needs two sections")
-            try server.withReminders(1, ["section": sections[0]]) { first in
-                try server.withReminders(1, ["section": sections[1]]) { second in
-                    let moved = try move(first[0]["id"]!, "after", second[0]["id"]!)
-                    #expect(moved["section"] as? String == sections[1])
-                    #expect(try server.order(of: [first[0]["id"] as! String, second[0]["id"] as! String])
-                        == [second[0]["id"] as! String, first[0]["id"] as! String])
-                }
+            try server.withReminders(2) { created in
+                let ids = created.map { $0["id"] as! String }
+                _ = try server.setSection(ids[0], sections[0])
+                _ = try server.setSection(ids[1], sections[1])
+                let moved = try move(ids[0], "after", ids[1])
+                #expect(moved["section"] as? String == sections[0])
+                #expect(try server.order(of: ids) == [ids[1], ids[0]])
             }
         }
 
-        @Test func leavesItsSectionNextToOneInNone() throws {
+        @Test func keepsItsSectionNextToOneInNone() throws {
             let sections = try server.sections()
             try #require(!sections.isEmpty, "the test list needs a section")
-            try server.withReminders(1, ["section": sections[0]]) { first in
-                try server.withReminder { second in
-                    let moved = try move(first[0]["id"]!, "before", second["id"]!)
-                    #expect(moved["section"] == nil || moved["section"] is NSNull)
-                }
+            try server.withReminders(2) { created in
+                let ids = created.map { $0["id"] as! String }
+                _ = try server.setSection(ids[0], sections[0])
+                let moved = try move(ids[0], "before", ids[1])
+                #expect(moved["section"] as? String == sections[0])
             }
         }
 

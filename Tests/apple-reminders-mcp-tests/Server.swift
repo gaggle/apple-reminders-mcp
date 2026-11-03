@@ -76,6 +76,14 @@ final class Server {
         try body(created)
     }
 
+    func setSection(_ id: Any, _ section: String) throws -> [String: Any] {
+        try call("set_section", ["list": testList, "id": id, "section": section]) as! [String: Any]
+    }
+
+    func setFlagged(_ id: Any, _ flagged: Bool) throws -> [String: Any] {
+        try call("set_flagged", ["list": testList, "id": id, "flagged": flagged]) as! [String: Any]
+    }
+
     /// The ids among `ids` in the order list_reminders returns them.
     func order(of ids: [String]) throws -> [String] {
         let all = try call("list_reminders", ["list": testList]) as! [[String: Any]]

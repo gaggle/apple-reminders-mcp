@@ -27,11 +27,9 @@ import Foundation
 public final class ReminderOrdering {
     private let store = rkStore()
     private lazy var storeAPI = rk(store, as: RKOrderingStore.self, "fetchListWithObjectID:error:", "fetchReminderWithObjectID:error:")
-    private let calendar: EKCalendar
     private let listID: NSObject
 
     public init(calendar: EKCalendar) {
-        self.calendar = calendar
         listID = ListSections.objectID("REMCDList", calendar.calendarIdentifier)
     }
 
@@ -82,9 +80,8 @@ public final class ReminderOrdering {
         return storage.value(forKey: "parentReminderID") != nil
     }
 
-    /// Moves a reminder directly before or after another in the same list.
-    /// As in the Reminders app, it joins the other's section: sections show
-    /// the order within them, so otherwise the move wouldn't show.
+    /// Moves a reminder directly before or after another in the same list,
+    /// leaving its section as it is.
     public func move(_ reminderID: String, after: Bool, sibling siblingID: String) {
         let request = rk(rkInit("REMSaveRequest", "initWithStore:", store), as: RKOrderingSaveRequest.self,
                          "updateList:", "updateReminder:", "saveSynchronouslyWithError:")
@@ -94,11 +91,6 @@ public final class ReminderOrdering {
         let siblingChange = request.update(reminder: reminder(siblingID))
         if after { listChange.insert(reminderChange, after: siblingChange) } else { listChange.insert(reminderChange, before: siblingChange) }
         do { try request.saveSynchronously() } catch { rkFail("moving the reminder failed: \(error)") }
-
-        let sections = ListSections(calendar: calendar)
-        guard !sections.all().isEmpty else { return }
-        let section = sections.sectionName(ofReminder: siblingID)
-        if section != sections.sectionName(ofReminder: reminderID) { sections.move(reminder: reminderID, to: section) }
     }
 
     private func list() -> NSObject {

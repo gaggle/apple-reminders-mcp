@@ -13,7 +13,7 @@ scripts/install.sh
 claude mcp add --scope user reminders -- "$HOME/Library/Application Support/apple-reminders-mcp/Reminders MCP"
 ```
 
-Tools: `list_lists`, `list_reminders`, `find_reminders`, `create_reminder`, `update_reminder`, `move_reminder`, `delete_reminder`. Only `delete_reminder` is marked destructive; Reminders has no trash, so it's the one worth leaving on "ask".
+Tools: `list_lists`, `list_reminders`, `find_reminders`, `create_reminder`, `update_reminder`, `move_reminder`, `set_section`, `set_flagged`, `delete_reminder`. Only `delete_reminder` is marked destructive; Reminders has no trash, so it's the one worth leaving on "ask".
 
 Every reminder is addressed within its list, so a reminder id from one list can't touch another. Due dates are local wall-clock time: `YYYY-MM-DD` for an all-day due date, `YYYY-MM-DDTHH:MM` for a specific time.
 
@@ -21,7 +21,7 @@ Every reminder is addressed within its list, so a reminder id from one list can'
 
 A location trigger ("when I arrive home") has a place title, latitude, longitude, an optional radius in meters, and fires on `arriving` or `leaving`. `create_reminder` and `update_reminder` set one from coordinates; `null` removes it. Location triggers are plain EventKit; "getting in or out of the car" and "when messaging" triggers aren't visible to it, and aren't shown.
 
-Reminders are listed in the list's manual order, the one the Reminders app shows when a list is sorted manually; `list_lists` says how each list is sorted. `move_reminder` puts a reminder directly before or after another in the same list, and, as in the Reminders app, into that one's section. Subtasks can't be moved.
+Reminders are listed in the list's manual order, the one the Reminders app shows when a list is sorted manually; `list_lists` says how each list is sorted. `move_reminder` puts a reminder directly before or after another in the same list. It only changes the order, and in a list with sections the Reminders app shows the order within each section, so `set_section` is what moves a reminder into another one. Subtasks can't be moved.
 
 ### Reminders access
 
@@ -43,13 +43,15 @@ Commands: `get-lists`, `get-reminders`, `create-reminder`, `set-body`, `set-name
 
 Sections, manual order and flags go through ReminderKit, which Apple doesn't document and can change with any macOS update. Every class and selector is checked before use, so if it changes, anything touching them exits instead of half-working. Everything else uses EventKit.
 
+Every tool call and bridge command saves once, to one of the two: a reminder's section and flag are set on their own, never alongside an EventKit change, so a failure can't leave half a change behind.
+
 ## Tests
 
 ```bash
 scripts/test.sh
 ```
 
-End-to-end, against real Reminders: a test process can't get Reminders access itself, so the tests drive the server, installed as "Reminders MCP Tests" (the first run asks for access). They work in an existing list, "Sync Test" unless `REMINDERS_MCP_TEST_LIST` names another, touching only reminders they create and delete, one suite at a time; the ordering tests also need it to have at least two sections. Runs with Xcode's toolchain, for Swift Testing.
+End-to-end, against real Reminders: a test process can't get Reminders access itself, so the tests drive the server, installed as "Reminders MCP Tests" (the first run asks for access). They work in an existing list, "Sync Test" unless `REMINDERS_MCP_TEST_LIST` names another, touching only reminders they create and delete, one suite at a time; the ordering and section tests also need it to have at least two sections. Runs with Xcode's toolchain, for Swift Testing.
 
 ## License
 

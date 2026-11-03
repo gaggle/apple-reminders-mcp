@@ -47,6 +47,8 @@ await server.withMethodHandler(CallTool.self) { params in
         case "create_reminder": output = try createReminder(args)
         case "update_reminder": output = try updateReminder(args)
         case "move_reminder": output = try moveReminder(args)
+        case "set_section": output = try setSection(args)
+        case "set_flagged": output = try setFlagged(args)
         case "delete_reminder": output = try deleteReminder(args)
         default: throw ToolError("unknown tool: \(params.name)")
         }

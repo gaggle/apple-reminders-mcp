@@ -100,7 +100,8 @@ case "get-reminders":
     printJSON(rows)
 
 case "create-reminder":
-    guard let listName = opts.opt("list"), let cal = findCalendar(named: listName, createIfMissing: true) else {
+    // A new list is committed with the reminder, in one save.
+    guard let listName = opts.opt("list"), let cal = findCalendar(named: listName, createIfMissing: true, commit: false) else {
         eprint("list not found/creatable")
         exit(1)
     }
@@ -224,7 +225,7 @@ case "set-flagged":
 
 case "move":
     // --before Y or --after Y: directly before or after another reminder
-    // in the list, joining its section as in the Reminders app.
+    // in the list. Only the order changes; set-section changes the section.
     guard let listName = opts.opt("list"), let id = opts.opt("id"),
           let item = findReminder(id: id, inList: listName),
           (opts.opt("before") == nil) != (opts.opt("after") == nil),

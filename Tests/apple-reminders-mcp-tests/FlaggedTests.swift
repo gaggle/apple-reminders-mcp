@@ -11,32 +11,32 @@ extension EndToEnd {
             }
         }
 
-        @Test func createsFlagged() throws {
-            try server.withReminder(["flagged": true]) { reminder in
-                #expect(reminder["flagged"] as? Bool == true)
-                let listed = try server.reminders()[reminder["id"] as! String]
-                #expect(listed?["flagged"] as? Bool == true)
-            }
-        }
-
         @Test func flagsAndUnflags() throws {
             try server.withReminder { reminder in
                 let id = reminder["id"] as! String
-                let flagged = try server.call("update_reminder", ["list": testList, "id": id, "flagged": true]) as! [String: Any]
+                let flagged = try server.setFlagged(id, true)
                 #expect(flagged["flagged"] as? Bool == true)
                 let listedFlagged = try server.reminders()[id]
                 #expect(listedFlagged?["flagged"] as? Bool == true)
 
-                let unflagged = try server.call("update_reminder", ["list": testList, "id": id, "flagged": false]) as! [String: Any]
+                let unflagged = try server.setFlagged(id, false)
                 #expect(unflagged["flagged"] as? Bool == false)
                 let listedUnflagged = try server.reminders()[id]
                 #expect(listedUnflagged?["flagged"] as? Bool == false)
             }
         }
 
+        @Test func needsFlagged() throws {
+            try server.withReminder { reminder in
+                let message = try server.failure("set_flagged", ["list": testList, "id": reminder["id"]!])
+                #expect(message.contains("missing argument: flagged"))
+            }
+        }
+
         @Test func otherUpdatesKeepTheFlag() throws {
-            try server.withReminder(["flagged": true]) { reminder in
+            try server.withReminder { reminder in
                 let id = reminder["id"] as! String
+                _ = try server.setFlagged(id, true)
                 let renamed = try server.call("update_reminder", ["list": testList, "id": id, "name": "renamed \(id)"]) as! [String: Any]
                 #expect(renamed["flagged"] as? Bool == true)
             }
