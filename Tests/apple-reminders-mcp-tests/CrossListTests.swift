@@ -39,6 +39,22 @@ extension EndToEnd {
             }
         }
 
+        @Test func keepsTheLocation() throws {
+            try requireOtherList()
+            try withReminder(["location": somewhere]) { id in
+                let moved = try server.call("update_reminder", ["list": testList, "id": id, "to_list": otherTestList]) as! [String: Any]
+                #expect((moved["location"] as? [String: Any])?["title"] as? String == "Somewhere")
+                let listed = try #require(try server.reminders(in: otherTestList)[id]?["location"] as? [String: Any])
+                #expect(listed["title"] as? String == "Somewhere")
+                #expect(listed["latitude"] as? Double == 51.5)
+                #expect(listed["longitude"] as? Double == -0.12)
+                #expect(listed["radius"] as? Double == 150)
+                #expect(listed["trigger"] as? String == "arriving")
+                let found = try server.call("find_reminders", ["has_location": true]) as! [[String: Any]]
+                #expect(found.first { $0["id"] as? String == id }?["list"] as? String == otherTestList)
+            }
+        }
+
         @Test func changesOtherFieldsInTheSameCall() throws {
             try requireOtherList()
             try withReminder { id in

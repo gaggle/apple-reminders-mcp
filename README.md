@@ -23,7 +23,7 @@ A location trigger ("when I arrive home") has a place title, latitude, longitude
 
 Reminders are listed in the list's manual order, the one the Reminders app shows when a list is sorted manually; `list_lists` says how each list is sorted. `move_reminder` puts a reminder directly before or after another in the same list, and, as in the Reminders app, into that one's section. Subtasks can't be moved.
 
-`update_reminder` with `to_list` moves a reminder to another existing list. Its id, flag, due date and alerts, location alerts included, come along; its section doesn't. Reminders with subtasks, and subtasks, can't be moved: EventKit would take a subtask out of its parent.
+`update_reminder` with `to_list` moves a reminder to another existing list. Its id, flag, due date and location trigger come along; its section doesn't. Reminders with subtasks, and subtasks, can't be moved: EventKit would take a subtask out of its parent.
 
 ### Reminders access
 

@@ -107,7 +107,7 @@ let tools: [Tool] = [
             "section": prop("string", "Move to this section, created if missing; an empty string takes it out of any section."),
             "flagged": prop("boolean", "Flag (true) or unflag (false)."),
             "location": locationProp,
-            "to_list": prop("string", "Move it to this other existing list, keeping its id, flag, due date and alerts but not its section. Reminders with subtasks, and subtasks, can't be moved."),
+            "to_list": prop("string", "Move it to this other existing list, keeping its id, flag, due date and location trigger but not its section. Reminders with subtasks, and subtasks, can't be moved."),
         ], required: ["list", "id"]),
         annotations: .init(title: "Update reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
     ),
