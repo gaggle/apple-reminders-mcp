@@ -33,6 +33,15 @@ extension EndToEnd {
             }
         }
 
+        @Test func createAndUpdateDontTakeFlagged() throws {
+            let created = try server.failure("create_reminder", ["list": testList, "name": "never", "flagged": true])
+            #expect(created.contains("set_flagged"))
+            try server.withReminder { reminder in
+                let updated = try server.failure("update_reminder", ["list": testList, "id": reminder["id"]!, "flagged": true])
+                #expect(updated.contains("set_flagged"))
+            }
+        }
+
         @Test func otherUpdatesKeepTheFlag() throws {
             try server.withReminder { reminder in
                 let id = reminder["id"] as! String

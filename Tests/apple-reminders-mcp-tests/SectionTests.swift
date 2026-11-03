@@ -47,5 +47,14 @@ extension EndToEnd {
                 #expect(message.contains("missing argument: section"))
             }
         }
+
+        @Test func createAndUpdateDontTakeSection() throws {
+            let created = try server.failure("create_reminder", ["list": testList, "name": "never", "section": "X"])
+            #expect(created.contains("set_section"))
+            try server.withReminder { reminder in
+                let updated = try server.failure("update_reminder", ["list": testList, "id": reminder["id"]!, "section": "X"])
+                #expect(updated.contains("set_section"))
+            }
+        }
     }
 }

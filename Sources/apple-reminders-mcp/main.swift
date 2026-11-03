@@ -39,6 +39,15 @@ await server.withMethodHandler(CallTool.self) { params in
         // stale copy undoes any move made since. Each call starts fresh.
         store.reset()
         let args = Args(params.arguments ?? [:])
+        // Clients ignore additionalProperties, so an argument a tool doesn't
+        // take, such as section or flagged on create_reminder, would
+        // otherwise be dropped without a word.
+        if let properties = tools.first(where: { $0.name == params.name })?.inputSchema.objectValue?["properties"]?.objectValue {
+            for key in (params.arguments ?? [:]).keys.sorted() where properties[key] == nil {
+                let instead = ["section": " (set_section sets it)", "flagged": " (set_flagged sets it)"][key] ?? ""
+                throw ToolError("\(params.name) doesn't take \(key)\(instead)")
+            }
+        }
         let output: String
         switch params.name {
         case "list_lists": output = try listLists()

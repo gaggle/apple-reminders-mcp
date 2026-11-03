@@ -67,7 +67,8 @@ extension EndToEnd {
         }
 
         @Test func findsFlaggedAndLocatedAcrossLists() throws {
-            try server.withReminder(["flagged": true]) { flagged in
+            try server.withReminder { flagged in
+                _ = try server.setFlagged(flagged["id"]!, true)
                 try server.withReminder(["location": somewhere]) { located in
                     try server.withReminder { plain in
                         let (f, l, p) = (flagged["id"] as! String, located["id"] as! String, plain["id"] as! String)
@@ -85,8 +86,10 @@ extension EndToEnd {
         }
 
         @Test func bothFiltersMeanBoth() throws {
-            try server.withReminder(["flagged": true, "location": somewhere]) { both in
-                try server.withReminder(["flagged": true]) { flaggedOnly in
+            try server.withReminder(["location": somewhere]) { both in
+                _ = try server.setFlagged(both["id"]!, true)
+                try server.withReminder { flaggedOnly in
+                    _ = try server.setFlagged(flaggedOnly["id"]!, true)
                     let result = try found(["flagged": true, "has_location": true])
                     #expect(result[both["id"] as! String] != nil)
                     #expect(result[flaggedOnly["id"] as! String] == nil)
@@ -95,8 +98,9 @@ extension EndToEnd {
         }
 
         @Test func completedOnlyWhenAsked() throws {
-            try server.withReminder(["flagged": true]) { reminder in
+            try server.withReminder { reminder in
                 let id = reminder["id"] as! String
+                _ = try server.setFlagged(id, true)
                 _ = try server.call("update_reminder", ["list": testList, "id": id, "completed": true])
                 #expect(try found(["flagged": true])[id] == nil)
                 #expect(try found(["flagged": true, "include_completed": true])[id] != nil)
