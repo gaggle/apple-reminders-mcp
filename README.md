@@ -45,7 +45,7 @@ Commands: `get-lists`, `get-reminders`, `create-reminder`, `set-body`, `set-name
 
 Sections, manual order and flags go through ReminderKit, which Apple doesn't document and can change with any macOS update. Every class and selector is checked before use, so if it changes, anything touching them exits instead of half-working. Everything else uses EventKit.
 
-Every tool call and bridge command saves once, to one of the two: a reminder's section and flag are set on their own, never alongside an EventKit change, so a failure can't leave half a change behind.
+Every tool call and bridge command saves once, to one of the two: a reminder's section and flag are set on their own, never alongside an EventKit change, so a failure can't leave half a change behind. See [the decision](docs/adr/0001-one-save-per-tool.md).
 
 ## Tests
 
