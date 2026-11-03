@@ -14,29 +14,26 @@ extension EndToEnd {
                          "create a Reminders list named \"\(otherTestList)\" (or name another in REMINDERS_MCP_TEST_OTHER_LIST)")
         }
 
-        private func listed(in list: String) throws -> [String: [String: Any]] {
-            let all = try server.call("list_reminders", ["list": list]) as! [[String: Any]]
-            return Dictionary(uniqueKeysWithValues: all.map { ($0["id"] as! String, $0) })
-        }
-
-        /// Creates a reminder in the test list, runs body with it, and
-        /// deletes it from whichever list it ended up in.
+        /// Server.withReminder, also deleting it from the other list if it
+        /// ended up there.
         private func withReminder(_ extra: [String: Any] = [:], _ body: (String) throws -> Void) throws {
-            let created = try server.call("create_reminder", ["list": testList, "name": "test \(UUID().uuidString)"].merging(extra) { $1 })
-            let id = (created as! [String: Any])["id"] as! String
-            defer { for list in [testList, otherTestList] { _ = try? server.call("delete_reminder", ["list": list, "id": id]) } }
-            try body(id)
+            try server.withReminder(extra) { reminder in
+                let id = reminder["id"] as! String
+                defer { _ = try? server.call("delete_reminder", ["list": otherTestList, "id": id]) }
+                try body(id)
+            }
         }
 
         @Test func movesToAnotherList() throws {
             try requireOtherList()
-            try withReminder(["flagged": true, "due": "2030-01-02T09:30"]) { id in
+            try withReminder(["due": "2030-01-02T09:30"]) { id in
+                _ = try server.setFlagged(id, true)
                 let moved = try server.call("update_reminder", ["list": testList, "id": id, "to_list": otherTestList]) as! [String: Any]
                 #expect(moved["id"] as? String == id)
                 #expect(moved["flagged"] as? Bool == true)
                 #expect(moved["due"] as? String == "2030-01-02T09:30:00")
-                #expect(try listed(in: otherTestList)[id] != nil)
-                #expect(try listed(in: testList)[id] == nil)
+                #expect(try server.reminders(in: otherTestList)[id] != nil)
+                #expect(try server.reminders()[id] == nil)
                 let stale = try server.failure("update_reminder", ["list": testList, "id": id, "name": "x"])
                 #expect(stale.contains("No reminder with id \(id)"))
             }
@@ -48,14 +45,14 @@ extension EndToEnd {
                 let name = "renamed \(id)"
                 let moved = try server.call("update_reminder", ["list": testList, "id": id, "to_list": otherTestList, "name": name]) as! [String: Any]
                 #expect(moved["name"] as? String == name)
-                #expect(try listed(in: otherTestList)[id]?["name"] as? String == name)
+                #expect(try server.reminders(in: otherTestList)[id]?["name"] as? String == name)
             }
         }
 
         @Test func movingToItsOwnListKeepsItThere() throws {
             try withReminder { id in
                 _ = try server.call("update_reminder", ["list": testList, "id": id, "to_list": testList])
-                #expect(try listed(in: testList)[id] != nil)
+                #expect(try server.reminders()[id] != nil)
             }
         }
 
@@ -64,7 +61,7 @@ extension EndToEnd {
                 let unknown = "no such list \(UUID().uuidString)"
                 let message = try server.failure("update_reminder", ["list": testList, "id": id, "to_list": unknown, "name": "renamed"])
                 #expect(message.contains("No list named \"\(unknown)\""))
-                #expect(try listed(in: testList)[id]?["name"] as? String != "renamed")
+                #expect(try server.reminders()[id]?["name"] as? String != "renamed")
             }
         }
     }

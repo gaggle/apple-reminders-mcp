@@ -231,8 +231,13 @@ case "set-list":
         printJSON(["ok": false])
         break
     }
+    if target.calendarIdentifier == item.calendar.calendarIdentifier {
+        printJSON(["ok": true])
+        break
+    }
     let ordering = ReminderOrdering(calendar: item.calendar)
     guard !ordering.isSubtask(item.calendarItemIdentifier), !ordering.hasSubtasks(item.calendarItemIdentifier) else {
+        eprint("subtasks, and reminders with subtasks, can't move to another list")
         printJSON(["ok": false])
         break
     }
