@@ -7,8 +7,11 @@ import ServerInterface
 let reminderKit: Bool
 switch parseLaunch(Array(CommandLine.arguments.dropFirst())) {
 case .run(let withReminderKit): reminderKit = withReminderKit
+case .help:
+    print(helpText)
+    exit(0)
 case .invalid(let argument):
-    eprint("unknown argument: \(argument)")
+    eprint("unknown argument: \(argument)\n\n\(helpText)")
     exit(2)
 }
 reminderKitEnabled = reminderKit

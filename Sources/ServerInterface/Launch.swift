@@ -1,6 +1,7 @@
 /// How the server was asked to start.
 public enum Launch: Equatable {
     case run(reminderKit: Bool)
+    case help
     /// An argument it doesn't know.
     case invalid(String)
 }
@@ -10,11 +11,24 @@ public func parseLaunch(_ arguments: [String]) -> Launch {
     for argument in arguments {
         switch argument {
         case "--no-reminderkit": reminderKit = false
+        case "--help", "-h": return .help
         default: return .invalid(argument)
         }
     }
     return .run(reminderKit: reminderKit)
 }
+
+public let helpText = """
+    usage: "Reminders MCP" [--no-reminderkit]
+
+    An MCP server for Apple Reminders, speaking MCP over stdin and stdout.
+    An MCP client starts it; there is nothing to type at it.
+
+      --no-reminderkit  Use only EventKit, Apple's public API. Sections, flags,
+                        manual order and moves between lists need ReminderKit,
+                        a private framework, so their tools aren't offered.
+      -h, --help        Show this.
+    """
 
 public func instructions(reminderKit: Bool) -> String {
     let finding = reminderKit ? "find flagged or location-triggered reminders" : "find location-triggered reminders"
