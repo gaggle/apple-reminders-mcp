@@ -25,7 +25,7 @@ struct Args {
 private struct ListOut: Encodable {
     let id: String
     let name: String
-    let sections: [String]
+    let sections: [String]?
     let sorting: String?
 }
 
@@ -34,7 +34,7 @@ private struct ReminderOut: Encodable {
     let name: String
     let notes: String
     let completed: Bool
-    let flagged: Bool
+    let flagged: Bool?
     let due: String?
     let allDay: Bool
     let recurrence: String?
@@ -47,7 +47,8 @@ private struct ReminderOut: Encodable {
         name = r.name
         notes = r.body
         completed = r.completed
-        flagged = r.flagged
+        // Unknown without ReminderKit, so left out, not reported as false.
+        flagged = reminderKitEnabled ? r.flagged : nil
         // Midnight is noise on an all-day date.
         due = r.allDay ? r.due.map { String($0.prefix(10)) } : r.due
         allDay = r.allDay
@@ -112,10 +113,17 @@ private func parseLocation(_ value: Value) throws -> LocationJSON? {
 }
 
 private func out(_ item: EKReminder) -> ReminderOut {
+    guard reminderKitEnabled else { return ReminderOut(toJSON(item, section: nil, flagged: false)) }
     let sections = ListSections(calendar: item.calendar)
     let section = sections.all().isEmpty ? nil : sections.sectionName(ofReminder: item.calendarItemIdentifier)
     let flagged = ReminderFlags().flagged(among: [item.calendarItemIdentifier]).contains(item.calendarItemIdentifier)
     return ReminderOut(toJSON(item, section: section, flagged: flagged))
+}
+
+// EventKit returns reminders in no particular order; without ReminderKit's
+// manual order, creation order at least stays put between calls.
+private func oldestFirst(_ reminders: [EKReminder]) -> [EKReminder] {
+    reminders.sorted { ($0.creationDate ?? .distantPast, $0.calendarItemIdentifier) < ($1.creationDate ?? .distantPast, $1.calendarItemIdentifier) }
 }
 
 // Each tool that writes saves once, to EventKit or to ReminderKit, never
@@ -126,7 +134,8 @@ private func save(_ item: EKReminder) throws {
 
 func listLists() throws -> String {
     try json(reminderLists().map { cal in
-        ListOut(id: cal.calendarIdentifier, name: cal.title, sections: ListSections(calendar: cal).all().map(\.name),
+        guard reminderKitEnabled else { return ListOut(id: cal.calendarIdentifier, name: cal.title, sections: nil, sorting: nil) }
+        return ListOut(id: cal.calendarIdentifier, name: cal.title, sections: ListSections(calendar: cal).all().map(\.name),
                 sorting: ReminderOrdering(calendar: cal).sortingStyle())
     })
 }
@@ -134,7 +143,9 @@ func listLists() throws -> String {
 func listReminders(_ args: Args) throws -> String {
     let cal = try list(args)
     let includeCompleted = args.bool("include_completed") ?? false
-    let reminders = ReminderOrdering(calendar: cal).sorted(fetchReminders(in: cal).filter { includeCompleted || !$0.isCompleted })
+    let open = fetchReminders(in: cal).filter { includeCompleted || !$0.isCompleted }
+    guard reminderKitEnabled else { return try json(oldestFirst(open).map(out)) }
+    let reminders = ReminderOrdering(calendar: cal).sorted(open)
     let sections = ListSections(calendar: cal)
     let hasSections = !sections.all().isEmpty
     let flagged = ReminderFlags().flagged(among: reminders.map(\.calendarItemIdentifier))
@@ -146,11 +157,18 @@ func listReminders(_ args: Args) throws -> String {
 
 func findReminders(_ args: Args) throws -> String {
     let (onlyFlagged, onlyLocated) = (args.bool("flagged") == true, args.bool("has_location") == true)
-    guard onlyFlagged || onlyLocated else { throw ToolError("Give flagged or has_location, or both.") }
+    guard onlyFlagged || onlyLocated else {
+        throw ToolError(reminderKitEnabled ? "Give flagged or has_location, or both." : "Give has_location: true.")
+    }
     let includeCompleted = args.bool("include_completed") ?? false
     let found = reminderLists().map { cal in
         (cal, fetchReminders(in: cal).filter {
             (includeCompleted || !$0.isCompleted) && (!onlyLocated || reminderLocation($0) != nil)
+        })
+    }
+    guard reminderKitEnabled else {
+        return try json(found.flatMap { cal, reminders in
+            oldestFirst(reminders).map { ReminderOut(toJSON($0, section: nil, flagged: false), list: cal.title) }
         })
     }
     // One flag fetch for every list.

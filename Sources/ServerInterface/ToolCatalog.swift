@@ -34,35 +34,45 @@ public let dueDescription = #""YYYY-MM-DD" for an all-day due date, "YYYY-MM-DDT
 
 // Annotations tell the client which tools only read and which destroy, so
 // it can approve the harmless ones freely and ask about the rest.
-public let tools: [Tool] = [
-    Tool(
+//
+// Without ReminderKit there are no sections, flags, manual order or moves,
+// so the tools for them go, and so does every mention of them: a model told
+// about a section would go looking for the tool that sets one.
+public func tools(reminderKit: Bool) -> [Tool] {
+    let listLists = Tool(
         name: "list_lists",
-        description: "Lists the user's Reminders lists, with each list's sections and how it's sorted; the Reminders app shows the order move_reminder sets only for lists sorted \"manual\".",
+        description: reminderKit
+            ? "Lists the user's Reminders lists, with each list's sections and how it's sorted; the Reminders app shows the order move_reminder sets only for lists sorted \"manual\"."
+            : "Lists the user's Reminders lists.",
         inputSchema: schema([:], required: []),
         annotations: .init(title: "List Reminders lists", readOnlyHint: true)
-    ),
-    Tool(
+    )
+    let listReminders = Tool(
         name: "list_reminders",
-        description: "Lists the reminders in one list, in the list's manual order. Open ones only, unless include_completed is true.",
+        description: "Lists the reminders in one list\(reminderKit ? ", in the list's manual order" : ""). Open ones only, unless include_completed is true.",
         inputSchema: schema([
             "list": listProp,
             "include_completed": prop("boolean", "Also return completed reminders. Defaults to false."),
         ], required: ["list"]),
         annotations: .init(title: "List reminders", readOnlyHint: true)
-    ),
-    Tool(
+    )
+    let hasLocation = prop("boolean", "Only reminders that trigger on arriving at or leaving a place.")
+    let includeCompleted = prop("boolean", "Also return completed reminders. Defaults to false.")
+    let findReminders = Tool(
         name: "find_reminders",
-        description: "Finds reminders across every list: flagged ones, ones with a location trigger, or with both filters given, ones that are both. Each comes with its list, for the tools that take one. Open ones only, unless include_completed is true.",
-        inputSchema: schema([
-            "flagged": prop("boolean", "Only flagged reminders."),
-            "has_location": prop("boolean", "Only reminders that trigger on arriving at or leaving a place."),
-            "include_completed": prop("boolean", "Also return completed reminders. Defaults to false."),
-        ], required: []),
+        description: reminderKit
+            ? "Finds reminders across every list: flagged ones, ones with a location trigger, or with both filters given, ones that are both. Each comes with its list, for the tools that take one. Open ones only, unless include_completed is true."
+            : "Finds reminders with a location trigger, across every list. Each comes with its list, for the tools that take one. Open ones only, unless include_completed is true.",
+        inputSchema: schema(reminderKit
+            ? ["flagged": prop("boolean", "Only flagged reminders."), "has_location": hasLocation, "include_completed": includeCompleted]
+            : ["has_location": hasLocation, "include_completed": includeCompleted],
+            required: reminderKit ? [] : ["has_location"]),
         annotations: .init(title: "Find reminders", readOnlyHint: true)
-    ),
-    Tool(
+    )
+    let createReminder = Tool(
         name: "create_reminder",
-        description: "Creates a reminder in an existing list and returns it, with its id. It starts unflagged and in no section; set_section and set_flagged change those.",
+        description: "Creates a reminder in an existing list and returns it, with its id."
+            + (reminderKit ? " It starts unflagged and in no section; set_section and set_flagged change those." : ""),
         inputSchema: schema([
             "list": listProp,
             "name": prop("string", "The reminder's title."),
@@ -71,10 +81,11 @@ public let tools: [Tool] = [
             "location": locationProp,
         ], required: ["list", "name"]),
         annotations: .init(title: "Create reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: false)
-    ),
-    Tool(
+    )
+    let updateReminder = Tool(
         name: "update_reminder",
-        description: "Changes a reminder. Only the fields given are changed. Its section, flag and list are changed with set_section, set_flagged and move_reminder.",
+        description: "Changes a reminder. Only the fields given are changed."
+            + (reminderKit ? " Its section, flag and list are changed with set_section, set_flagged and move_reminder." : ""),
         inputSchema: schema([
             "list": listProp,
             "id": idProp,
@@ -85,7 +96,18 @@ public let tools: [Tool] = [
             "location": locationProp,
         ], required: ["list", "id"]),
         annotations: .init(title: "Update reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
-    ),
+    )
+    let deleteReminder = Tool(
+        name: "delete_reminder",
+        description: "Deletes a reminder permanently. Reminders has no trash, so this can't be undone; completing it is usually what's wanted.",
+        inputSchema: schema(["list": listProp, "id": idProp], required: ["list", "id"]),
+        annotations: .init(title: "Delete reminder", readOnlyHint: false, destructiveHint: true, idempotentHint: true)
+    )
+    return [listLists, listReminders, findReminders, createReminder, updateReminder]
+        + (reminderKit ? reminderKitTools : []) + [deleteReminder]
+}
+
+private let reminderKitTools: [Tool] = [
     Tool(
         name: "move_reminder",
         description: "Moves a reminder, and returns it. Give exactly one of before, after and to_list. Before or after moves it next to another reminder in the same list. Only the order changes: in a list with sections, the Reminders app shows the order within each section, so to move a reminder into another section, call set_section. to_list moves it to another list, keeping its flag, notes, due date, priority, alerts, location trigger, repeat and tags, but not its section. When either list is shared, it's copied there and the original deleted, so its id changes; the reminder returned has the new one.",
@@ -117,11 +139,5 @@ public let tools: [Tool] = [
             "flagged": prop("boolean", "Flag (true) or unflag (false)."),
         ], required: ["list", "id", "flagged"]),
         annotations: .init(title: "Flag reminder", readOnlyHint: false, destructiveHint: false, idempotentHint: true)
-    ),
-    Tool(
-        name: "delete_reminder",
-        description: "Deletes a reminder permanently. Reminders has no trash, so this can't be undone; completing it is usually what's wanted.",
-        inputSchema: schema(["list": listProp, "id": idProp], required: ["list", "id"]),
-        annotations: .init(title: "Delete reminder", readOnlyHint: false, destructiveHint: true, idempotentHint: true)
     ),
 ]

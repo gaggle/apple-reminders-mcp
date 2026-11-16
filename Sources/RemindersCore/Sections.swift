@@ -39,6 +39,10 @@ import Foundation
     @objc(setUnsavedMembershipsOfRemindersInSections:) func setUnsavedMemberships(_ memberships: NSObject)
 }
 
+/// False when the caller is to stay on EventKit. Nothing here checks it
+/// before each use; reaching ReminderKit while it's off is a bug, and exits.
+public var reminderKitEnabled = true
+
 public func rkFail(_ message: String) -> Never {
     eprint("ReminderKit: \(message) — this macOS version may have changed the private API")
     exit(1)
@@ -99,6 +103,10 @@ func rkMembership(member: UUID, group: UUID, obsolete: Bool) -> NSObject {
 
 /// A fresh REMStore, with ReminderKit loaded.
 func rkStore() -> NSObject {
+    guard reminderKitEnabled else {
+        eprint("ReminderKit is turned off, and something tried to use it")
+        exit(1)
+    }
     guard dlopen("/System/Library/PrivateFrameworks/ReminderKit.framework/ReminderKit", RTLD_NOW) != nil else {
         rkFail("framework failed to load")
     }

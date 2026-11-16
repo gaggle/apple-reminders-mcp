@@ -2,7 +2,7 @@
 
 An MCP server to read and manage your Apple Reminders on macOS: lists, list sections, manual order, due dates, notes, flags, location triggers, completion, and moving reminders between lists.
 
-It uses Apple's public API where it can. Much of Reminders is only reachable through a private one, which the server also uses unless started with `--only-public`.
+It uses EventKit, Apple's public API, where it can. Much of Reminders is only reachable through ReminderKit, a private framework, which the server also uses unless started with `--no-reminderkit`.
 
 Requires macOS 14 or later and Swift 6.
 
@@ -15,13 +15,13 @@ claude mcp add --scope user apple-reminders -- "$HOME/Library/Application Suppor
 
 The first run asks for access to Reminders.
 
-Add `--only-public` to the end of the second line to use only the public API. Sections, manual order, flags and moves between lists are then unavailable.
+Add `--no-reminderkit` to the end of the second line to stay off the private framework. Sections, manual order, flags and moves between lists are then unavailable, and their tools aren't offered.
 
 Set the `delete_reminder` tool's permission to "ask": Reminders has no trash.
 
 ## Reminders access
 
-macOS would normally attribute the server's request for Reminders access to the MCP client that launched it, and deny it without a prompt. So the server is installed as a program of its own, "Reminders MCP", and relaunches itself so that it is the one asking.
+macOS would normally attribute the server's request for Reminders access to the MCP client that launched it, and deny it without a prompt. So the server is installed as a program of its own, "Reminders MCP", and relaunches itself so that it is the one asking. The relaunch uses an undocumented system call, with or without `--no-reminderkit`: there is no public way to get the prompt.
 
 `install.sh` signs with a valid Apple Development identity if there is one, so the permission survives reinstalls; otherwise it signs ad-hoc, and each rebuild asks again. `APPLE_REMINDERS_MCP_SIGN_IDENTITY` overrides the choice (`-` for ad-hoc).
 

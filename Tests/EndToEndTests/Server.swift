@@ -22,8 +22,9 @@ final class Server {
     private var buffered = Data()
     private var nextID = 1
 
-    init() throws {
+    init(arguments: [String] = []) throws {
         process.executableURL = URL(fileURLWithPath: serverPath!)
+        process.arguments = arguments
         process.standardInput = input
         process.standardOutput = output
         try process.run()
@@ -38,6 +39,12 @@ final class Server {
     deinit {
         process.terminate()
         process.waitUntilExit()
+    }
+
+    /// The names of the tools the server offers.
+    func toolNames() throws -> [String] {
+        let result = try request("tools/list", [:]) as! [String: Any]
+        return (result["tools"] as! [[String: Any]]).map { $0["name"] as! String }
     }
 
     /// Calls a tool and decodes its JSON output; a tool error throws.
