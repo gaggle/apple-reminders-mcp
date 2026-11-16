@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the MCP server and installs it as
-# ~/Library/Application Support/apple-reminders-mcp/Reminders MCP.
+# ~/Library/Application Support/Apple Reminders MCP/Reminders MCP.
 #
 # macOS names the file, not the Info.plist inside it, when asking for
 # Reminders access and in Privacy & Security, hence the spelled-out name.
@@ -21,7 +21,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 swift build -c release --product apple-reminders-mcp
-dest="$HOME/Library/Application Support/apple-reminders-mcp/${1:-Reminders MCP}"
+dest="$HOME/Library/Application Support/Apple Reminders MCP/${1:-Reminders MCP}"
 mkdir -p "$(dirname "$dest")"
 cp "$(swift build -c release --show-bin-path)/apple-reminders-mcp" "$dest"
 

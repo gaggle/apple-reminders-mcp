@@ -15,4 +15,4 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 scripts/install.sh "Reminders MCP Tests"
-DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}" REMINDERS_MCP_TEST_SERVER="$HOME/Library/Application Support/apple-reminders-mcp/Reminders MCP Tests" swift test "$@"
+DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}" REMINDERS_MCP_TEST_SERVER="$HOME/Library/Application Support/Apple Reminders MCP/Reminders MCP Tests" swift test "$@"
