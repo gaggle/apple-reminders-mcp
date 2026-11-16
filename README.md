@@ -15,7 +15,7 @@ claude mcp add --scope user apple-reminders -- "$HOME/Library/Application Suppor
 
 The first run asks for access to Reminders.
 
-Add `--no-reminderkit` to the end of the second line to stay off the private framework. Sections, manual order, flags and moves between lists are then unavailable, and their tools aren't offered.
+Add `--no-reminderkit` to the end of the second line to stay off the private framework. Sections, manual order, flags and moves between lists are then unavailable, and their tools aren't offered. See [the decision](docs/adr/0002-no-reminderkit.md).
 
 Set the `delete_reminder` tool's permission to "ask": Reminders has no trash.
 
