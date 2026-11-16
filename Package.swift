@@ -9,10 +9,13 @@ let package = Package(
     ],
     targets: [
         .target(name: "RemindersCore"),
+        // What the server presents: its tools and their descriptions. Apart
+        // from the executable so the unit tests can import it.
+        .target(name: "ServerInterface", dependencies: ["RemindersCore", .product(name: "MCP", package: "swift-sdk")]),
         .executableTarget(name: "reminders-bridge", dependencies: ["RemindersCore"]),
         .executableTarget(
             name: "apple-reminders-mcp",
-            dependencies: ["RemindersCore", .product(name: "MCP", package: "swift-sdk")],
+            dependencies: ["RemindersCore", "ServerInterface", .product(name: "MCP", package: "swift-sdk")],
             exclude: ["Info.plist"],
             // Embeds Info.plist in the binary: its name and Reminders usage
             // reason are what macOS shows when asking for access, with no
@@ -22,8 +25,11 @@ let package = Package(
                 "-Xlinker", Context.packageDirectory + "/Sources/apple-reminders-mcp/Info.plist",
             ])]
         ),
-        // Drives the installed server over stdio; run with scripts/test.sh.
-        .testTarget(name: "apple-reminders-mcp-tests"),
+        // No Reminders access needed; `swift test` runs these alone.
+        .testTarget(name: "UnitTests", dependencies: ["RemindersCore", "ServerInterface", .product(name: "MCP", package: "swift-sdk")]),
+        // Drives the installed server over stdio, against real Reminders;
+        // skipped unless run with scripts/test.sh.
+        .testTarget(name: "EndToEndTests"),
     ],
     swiftLanguageModes: [.v5]
 )

@@ -47,7 +47,9 @@ reminders-bridge get-reminders --list Chores
 scripts/test.sh
 ```
 
-The tests are end-to-end, against real Reminders. A test process can't get Reminders access itself, so they drive the server, installed as "Reminders MCP Tests"; the first run asks for access. They touch only reminders they create, and need Xcode's toolchain for Swift Testing.
+This runs the unit tests and the end-to-end tests; `swift test` alone runs only the unit tests.
+
+The end-to-end tests run against real Reminders. A test process can't get Reminders access itself, so they drive the server, installed as "Reminders MCP Tests"; the first run asks for access. They touch only reminders they create, and need Xcode's toolchain for Swift Testing.
 
 They need three existing lists:
 

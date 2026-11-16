@@ -2,6 +2,7 @@ import EventKit
 import Foundation
 import MCP
 import RemindersCore
+import ServerInterface
 
 relaunchDisclaimedIfNeeded()
 
