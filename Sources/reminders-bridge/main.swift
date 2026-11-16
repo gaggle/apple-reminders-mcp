@@ -62,14 +62,21 @@ struct ParsedArgs {
     func flag(_ name: String) -> Bool { flags.contains(name) }
 }
 
-guard requestAccess() else {
-    eprint("Reminders access not granted. Check System Settings > Privacy & Security > Reminders.")
-    exit(1)
+let commands = ["get-lists", "get-reminders", "create-reminder", "set-body", "set-name", "complete", "uncomplete",
+                "set-due", "set-section", "set-flagged", "move", "alert", "delete"]
+let usage = "usage: reminders-bridge <command> [options]\ncommands: \(commands.joined(separator: ", "))"
+
+// Before asking for access: the usage needs none.
+let args = Array(CommandLine.arguments.dropFirst())
+guard let command = args.first, commands.contains(command) else {
+    let askedForHelp = args.first.map(["--help", "-h", "help"].contains) ?? false
+    if let unknown = args.first, !askedForHelp { eprint("unknown command: \(unknown)") }
+    eprint(usage)
+    exit(askedForHelp ? 0 : 1)
 }
 
-let args = Array(CommandLine.arguments.dropFirst())
-guard let command = args.first else {
-    eprint("usage: reminders-bridge <command> [options]")
+guard requestAccess() else {
+    eprint("Reminders access not granted. Check System Settings > Privacy & Security > Reminders.")
     exit(1)
 }
 let rest = Array(args.dropFirst())
