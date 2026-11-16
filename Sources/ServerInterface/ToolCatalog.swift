@@ -18,7 +18,7 @@ private let listProp = prop("string", "The list's name, exactly as list_lists sh
 private let idProp = prop("string", "The reminder's id, from list_reminders or create_reminder.")
 private let locationProp: Value = .object([
     "type": .array(["object", "null"]),
-    "description": "A place that triggers the reminder on arriving or leaving; null removes it.",
+    "description": "A place that triggers the reminder on arriving or leaving; null removes it. Reminders' other triggers, getting in or out of a car and messaging someone, can't be seen or set here.",
     "properties": .object([
         "title": prop("string", "The place's name, as Reminders shows it, e.g. \"Home\"."),
         "latitude": prop("number", "Latitude in degrees."),
