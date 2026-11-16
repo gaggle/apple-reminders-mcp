@@ -6,11 +6,11 @@
 # as "Reminders MCP Tests": a copy of its own, so macOS asks for access once
 # for it, separately from the server Claude uses.
 #
-# Every test works inside one existing list, "Sync Test" unless
-# REMINDERS_MCP_TEST_LIST names another; tests only touch reminders they
+# Every test works inside one existing list, "Test Main" unless
+# REMINDERS_MCP_TEST_MAIN names another; tests only touch reminders they
 # create there, and delete them afterwards. Moves between lists also use an
-# unshared "Sync Test 3" and a shared "Sync Test 2"
-# (REMINDERS_MCP_TEST_OTHER_LIST, REMINDERS_MCP_TEST_SHARED_LIST).
+# unshared "Test Other" and a shared "Test Shared"
+# (REMINDERS_MCP_TEST_OTHER, REMINDERS_MCP_TEST_SHARED).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-let testList = ProcessInfo.processInfo.environment["REMINDERS_MCP_TEST_LIST"] ?? "Sync Test"
+let testList = ProcessInfo.processInfo.environment["REMINDERS_MCP_TEST_MAIN"] ?? "Test Main"
 let serverPath = ProcessInfo.processInfo.environment["REMINDERS_MCP_TEST_SERVER"]
 let serverInstalled = serverPath != nil
 

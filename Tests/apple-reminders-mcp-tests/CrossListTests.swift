@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
-let otherTestList = ProcessInfo.processInfo.environment["REMINDERS_MCP_TEST_OTHER_LIST"] ?? "Sync Test 3"
-let sharedTestList = ProcessInfo.processInfo.environment["REMINDERS_MCP_TEST_SHARED_LIST"] ?? "Sync Test 2"
+let otherTestList = ProcessInfo.processInfo.environment["REMINDERS_MCP_TEST_OTHER"] ?? "Test Other"
+let sharedTestList = ProcessInfo.processInfo.environment["REMINDERS_MCP_TEST_SHARED"] ?? "Test Shared"
 
 extension EndToEnd {
     @Suite struct CrossListTests {
@@ -12,9 +12,9 @@ extension EndToEnd {
         private func requireLists() throws {
             let lists = try server.call("list_lists", [:]) as! [[String: Any]]
             try #require(lists.contains { $0["name"] as? String == otherTestList },
-                         "create a Reminders list named \"\(otherTestList)\" (or name another in REMINDERS_MCP_TEST_OTHER_LIST)")
+                         "create a Reminders list named \"\(otherTestList)\" (or name another in REMINDERS_MCP_TEST_OTHER)")
             try #require(lists.contains { $0["name"] as? String == sharedTestList },
-                         "create a Reminders list named \"\(sharedTestList)\" and share it (or name another in REMINDERS_MCP_TEST_SHARED_LIST)")
+                         "create a Reminders list named \"\(sharedTestList)\" and share it (or name another in REMINDERS_MCP_TEST_SHARED)")
         }
 
         private func move(_ id: String, from: String = testList, to: String) throws -> [String: Any] {
