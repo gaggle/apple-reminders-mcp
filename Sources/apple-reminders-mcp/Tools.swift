@@ -34,6 +34,7 @@ private struct ReminderOut: Encodable {
     let name: String
     let notes: String
     let completed: Bool
+    let completedAt: String?
     let flagged: Bool?
     let due: String?
     let allDay: Bool
@@ -47,6 +48,7 @@ private struct ReminderOut: Encodable {
         name = r.name
         notes = r.body
         completed = r.completed
+        completedAt = r.completedAt
         // Unknown without ReminderKit, so left out, not reported as false.
         flagged = reminderKitEnabled ? r.flagged : nil
         // Midnight is noise on an all-day date.
@@ -157,11 +159,40 @@ func listReminders(_ args: Args) throws -> String {
 
 func findReminders(_ args: Args) throws -> String {
     let (onlyFlagged, onlyLocated) = (args.bool("flagged") == true, args.bool("has_location") == true)
-    guard onlyFlagged || onlyLocated else {
-        throw ToolError(reminderKitEnabled ? "Give flagged or has_location, or both." : "Give has_location: true.")
+    var since: Date? = nil
+    if let given = args.string("completed_since") {
+        guard let start = parseLocalStart(given) else {
+            throw ToolError("Can't read completed_since \"\(given)\". Give a day, YYYY-MM-DD, or a day and time, YYYY-MM-DDTHH:MM, local time.")
+        }
+        since = start
+    }
+    guard onlyFlagged || onlyLocated || since != nil else {
+        throw ToolError(reminderKitEnabled ? "Give flagged, has_location or completed_since." : "Give has_location: true, or completed_since.")
     }
     let includeCompleted = args.bool("include_completed") ?? false
-    let found = reminderLists().map { cal in
+    let found: [(EKCalendar, [EKReminder])]
+    if let since {
+        // Newest completion first, grouped by nothing: the order is the answer.
+        let done = fetchCompletedReminders(since: since)
+            .filter { !onlyLocated || reminderLocation($0) != nil }
+            .sorted { ($0.completionDate ?? .distantPast, $0.calendarItemIdentifier) > ($1.completionDate ?? .distantPast, $1.calendarItemIdentifier) }
+        guard reminderKitEnabled else {
+            return try json(done.map { ReminderOut(toJSON($0, section: nil, flagged: false), list: $0.calendar.title) })
+        }
+        let flagged = ReminderFlags().flagged(among: done.map(\.calendarItemIdentifier))
+        var sectionsByList: [String: ListSections] = [:]
+        var result: [ReminderOut] = []
+        for item in done where !onlyFlagged || flagged.contains(item.calendarItemIdentifier) {
+            let cal = item.calendar!
+            let sections = sectionsByList[cal.calendarIdentifier] ?? ListSections(calendar: cal)
+            sectionsByList[cal.calendarIdentifier] = sections
+            let id = item.calendarItemIdentifier
+            let section = sections.all().isEmpty ? nil : sections.sectionName(ofReminder: id)
+            result.append(ReminderOut(toJSON(item, section: section, flagged: flagged.contains(id)), list: cal.title))
+        }
+        return try json(result)
+    }
+    found = reminderLists().map { cal in
         (cal, fetchReminders(in: cal).filter {
             (includeCompleted || !$0.isCompleted) && (!onlyLocated || reminderLocation($0) != nil)
         })

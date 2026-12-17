@@ -6,6 +6,8 @@ public struct ReminderJSON: Codable {
     public let name: String
     public let body: String
     public let completed: Bool
+    /// When it was completed, local time with its offset; nil while open.
+    public let completedAt: String?
     public let flagged: Bool
     public let due: String?
     public let allDay: Bool
@@ -60,6 +62,7 @@ public func toJSON(_ r: EKReminder, section: String?, flagged: Bool) -> Reminder
         name: r.title ?? "",
         body: r.notes ?? "",
         completed: r.isCompleted,
+        completedAt: r.isCompleted ? r.completionDate.map { formatLocalInstant($0) } : nil,
         flagged: flagged,
         due: due,
         allDay: allDay,

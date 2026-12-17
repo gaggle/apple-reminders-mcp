@@ -32,4 +32,21 @@ import Testing
         #expect(formatNaiveDateTime(comps) == "2026-01-05T09:07:00")
         #expect(formatNaiveDateTime(DateComponents(hour: 9)) == nil)
     }
+
+    @Test func writesACompletionAsLocalTimeWithItsOffset() {
+        let copenhagen = TimeZone(identifier: "Europe/Copenhagen")!
+        let date = Date(timeIntervalSince1970: 1797426192) // 2026-12-16T13:03:12Z
+        #expect(formatLocalInstant(date, timeZone: copenhagen) == "2026-12-16T14:03:12+01:00")
+    }
+
+    @Test func startsASpanAtLocalMidnightOrTheTimeGiven() {
+        let copenhagen = TimeZone(identifier: "Europe/Copenhagen")!
+        #expect(parseLocalStart("2026-12-10", timeZone: copenhagen).map { formatLocalInstant($0, timeZone: copenhagen) } == "2026-12-10T00:00:00+01:00")
+        #expect(parseLocalStart("2026-07-10T08:30", timeZone: copenhagen).map { formatLocalInstant($0, timeZone: copenhagen) } == "2026-07-10T08:30:00+02:00")
+    }
+
+    @Test(arguments: ["", "yesterday", "2026-02-30", "2026-12", "2026-12-10T8"])
+    func refusesWhatIsntAStart(_ wire: String) {
+        #expect(parseLocalStart(wire) == nil)
+    }
 }

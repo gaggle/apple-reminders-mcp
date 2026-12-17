@@ -58,15 +58,16 @@ public func tools(reminderKit: Bool) -> [Tool] {
     )
     let hasLocation = prop("boolean", "Only reminders that trigger on arriving at or leaving a place.")
     let includeCompleted = prop("boolean", "Also return completed reminders. Defaults to false.")
+    let completedSince = prop("string", "Only reminders completed at or after this local day, YYYY-MM-DD, or day and time, YYYY-MM-DDTHH:MM, newest completion first, each with completedAt. Old completions are never fetched, however many a list holds.")
     let findReminders = Tool(
         name: "find_reminders",
         description: reminderKit
-            ? "Finds reminders across every list: flagged ones, ones with a location trigger, or with both filters given, ones that are both. Each comes with its list, for the tools that take one. Open ones only, unless include_completed is true."
-            : "Finds reminders with a location trigger, across every list. Each comes with its list, for the tools that take one. Open ones only, unless include_completed is true.",
+            ? "Finds reminders across every list: flagged ones, ones with a location trigger, ones completed since a time (completed_since), or with more than one filter given, ones that match them all. Each comes with its list, for the tools that take one. Open ones only, unless include_completed is true or completed_since is given."
+            : "Finds reminders across every list: ones with a location trigger, ones completed since a time (completed_since), or with both given, ones that match both. Each comes with its list, for the tools that take one. Open ones only, unless include_completed is true or completed_since is given.",
         inputSchema: schema(reminderKit
-            ? ["flagged": prop("boolean", "Only flagged reminders."), "has_location": hasLocation, "include_completed": includeCompleted]
-            : ["has_location": hasLocation, "include_completed": includeCompleted],
-            required: reminderKit ? [] : ["has_location"]),
+            ? ["flagged": prop("boolean", "Only flagged reminders."), "has_location": hasLocation, "include_completed": includeCompleted, "completed_since": completedSince]
+            : ["has_location": hasLocation, "include_completed": includeCompleted, "completed_since": completedSince],
+            required: []),
         annotations: .init(title: "Find reminders", readOnlyHint: true)
     )
     let createReminder = Tool(

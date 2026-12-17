@@ -50,4 +50,12 @@ import Testing
         #expect(misplacedArgumentHint("name", reminderKit: true) == "")
         #expect(misplacedArgumentHint("section", reminderKit: false) == "")
     }
+
+    @Test func findRemindersTakesASpanOfCompletions() throws {
+        for catalog in [all, publicOnly] {
+            let find = try #require(catalog.first { $0.name == "find_reminders" })
+            let text = String(decoding: try JSONEncoder().encode(find), as: UTF8.self)
+            #expect(text.contains("completed_since"))
+        }
+    }
 }

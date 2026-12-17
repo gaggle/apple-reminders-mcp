@@ -72,3 +72,18 @@ public func fetchReminders(in calendar: EKCalendar) -> [EKReminder] {
     sem.wait()
     return result
 }
+
+/// The reminders completed at or after `since`, in every list, through
+/// EventKit's own completion-date predicate: a list's old completions are
+/// never fetched.
+public func fetchCompletedReminders(since: Date) -> [EKReminder] {
+    let predicate = store.predicateForCompletedReminders(withCompletionDateStarting: since, ending: nil, calendars: nil)
+    let sem = DispatchSemaphore(value: 0)
+    var result: [EKReminder] = []
+    _ = store.fetchReminders(matching: predicate) { reminders in
+        result = reminders ?? []
+        sem.signal()
+    }
+    sem.wait()
+    return result
+}
