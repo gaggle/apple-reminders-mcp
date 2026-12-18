@@ -30,7 +30,7 @@ private let locationProp: Value = .object([
     "required": .array(["title", "latitude", "longitude"]),
     "additionalProperties": false,
 ])
-public let dueDescription = #""YYYY-MM-DD" for an all-day due date, "YYYY-MM-DDTHH:MM" for a specific local time."#
+public let dueDescription = #""YYYY-MM-DD" for an all-day due date, "YYYY-MM-DDTHH:MM" for a specific local time. A time also sets the reminder's alert to that moment, as the Reminders app does; an all-day date has none."#
 
 // Annotations tell the client which tools only read and which destroy, so
 // it can approve the harmless ones freely and ask about the rest.

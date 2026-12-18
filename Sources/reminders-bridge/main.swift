@@ -122,7 +122,7 @@ case "create-reminder":
     reminder.title = opts.opt("name") ?? ""
     reminder.notes = opts.opt("body") ?? ""
     if let dueStr = opts.opt("due"), let comps = dueDateComponents(fromWire: dueStr, allDay: opts.flag("all-day")) {
-        reminder.dueDateComponents = comps
+        setDue(reminder, comps)
     }
     do {
         try store.save(reminder, commit: true)
@@ -204,7 +204,7 @@ case "set-due":
         printJSON(["ok": false])
         break
     }
-    item.dueDateComponents = comps
+    setDue(item, comps)
     do {
         try store.save(item, commit: true)
         printJSON(["ok": true])

@@ -11,6 +11,8 @@ public struct ReminderJSON: Codable {
     public let flagged: Bool
     public let due: String?
     public let allDay: Bool
+    /// When it alerts, local wall-clock time; nil without a time alert.
+    public let alert: String?
     public let recurrence: String?
     public let section: String?
     public let location: LocationJSON?
@@ -66,6 +68,7 @@ public func toJSON(_ r: EKReminder, section: String?, flagged: Bool) -> Reminder
         flagged: flagged,
         due: due,
         allDay: allDay,
+        alert: reminderAlert(r),
         recurrence: describeRecurrence(r.recurrenceRules),
         section: section,
         location: reminderLocation(r)

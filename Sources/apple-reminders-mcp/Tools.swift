@@ -38,6 +38,7 @@ private struct ReminderOut: Encodable {
     let flagged: Bool?
     let due: String?
     let allDay: Bool
+    let alert: String?
     let recurrence: String?
     let section: String?
     let location: LocationJSON?
@@ -54,6 +55,7 @@ private struct ReminderOut: Encodable {
         // Midnight is noise on an all-day date.
         due = r.allDay ? r.due.map { String($0.prefix(10)) } : r.due
         allDay = r.allDay
+        alert = r.alert
         recurrence = r.recurrence
         section = r.section
         location = r.location
@@ -225,7 +227,7 @@ func createReminder(_ args: Args) throws -> String {
     item.calendar = cal
     item.title = try args.require("name")
     item.notes = args.string("notes")
-    if let due = args.string("due") { item.dueDateComponents = try parseDue(due) }
+    if let due = args.string("due") { setDue(item, try parseDue(due)) }
     if let location = args.value("location") { setLocation(item, try parseLocation(location)) }
     try save(item)
     return try json(out(item))
@@ -235,7 +237,7 @@ func updateReminder(_ args: Args) throws -> String {
     let item = try reminder(args)
     if let name = args.string("name") { item.title = name }
     if let notes = args.string("notes") { item.notes = notes }
-    if let due = args.string("due") { item.dueDateComponents = due.isEmpty ? nil : try parseDue(due) }
+    if let due = args.string("due") { setDue(item, due.isEmpty ? nil : try parseDue(due)) }
     if let completed = args.bool("completed") { item.isCompleted = completed }
     if let location = args.value("location") { setLocation(item, try parseLocation(location)) }
     try save(item)
