@@ -35,6 +35,7 @@ private struct ReminderOut: Encodable {
     let notes: String
     let completed: Bool
     let completedAt: String?
+    let modifiedAt: String?
     let flagged: Bool?
     let due: String?
     let allDay: Bool
@@ -50,6 +51,7 @@ private struct ReminderOut: Encodable {
         notes = r.body
         completed = r.completed
         completedAt = r.completedAt
+        modifiedAt = r.modifiedAt
         // Unknown without ReminderKit, so left out, not reported as false.
         flagged = reminderKitEnabled ? r.flagged : nil
         // Midnight is noise on an all-day date.
